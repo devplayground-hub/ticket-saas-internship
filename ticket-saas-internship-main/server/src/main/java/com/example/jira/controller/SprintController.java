@@ -154,8 +154,20 @@ public class SprintController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Issue not found"));
 
         issue.setUpdatedAt(Instant.now());
+        if (issue.getParentId() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "A subtask follows the sprint of its parent");
+        }
         issue.setSprintId(sprintId);
 
-        return issueRepository.save(issue);
+                 Issue saved = issueRepository.save(issue);
+
+        // Move the subtasks together with their parent
+        for (Issue sub : issueRepository.findByParentId(saved.getId())) {
+            sub.setSprintId(sprintId);
+            sub.setUpdatedAt(Instant.now());
+            issueRepository.save(sub);
+        }
+        return saved;
     }
 }
