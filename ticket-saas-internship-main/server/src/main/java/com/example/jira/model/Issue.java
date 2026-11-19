@@ -20,6 +20,8 @@ public class Issue {
     private String status;      
     private String priority;    
     private String projectId;
+    private String parentId;
+    private List <String> blockedByIds;
     private String sprintId;
     private String reporterId;
     private String assigneeId;
@@ -82,4 +84,10 @@ public class Issue {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getParentId() { return parentId; }
+    public void setParentId(String parentId) { this.parentId = parentId; }
+
+    public List<String> getBlockedByIds() { return blockedByIds; }
+    public void setBlockedByIds(List<String> blockedByIds) { this.blockedByIds = blockedByIds; }
 }
