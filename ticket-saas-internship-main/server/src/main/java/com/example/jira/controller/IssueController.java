@@ -3,11 +3,20 @@ package com.example.jira.controller;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.jira.model.Issue;
@@ -45,22 +54,51 @@ public class IssueController {
         }
     }
 
-    // CREATE
+    // Move all subtasks of a parent into the parent's sprint
+    private void moveSubtasks(Issue parent) {
+        for (Issue sub : issueRepository.findByParentId(parent.getId())) {
+            sub.setSprintId(parent.getSprintId());
+            sub.setUpdatedAt(Instant.now());
+            issueRepository.save(sub);
+        }
+    }
+
+    // CREATE (a normal issue or a subtask)
     @PostMapping
-    public Issue createIssue(@RequestBody Issue issue) {
+    public Issue createIssue(@RequestBody Issue issue, @RequestAttribute("userId") String userId) {
         if (issue.getTitle() == null || issue.getTitle().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Title is required");
         }
-        if (issue.getProjectId() == null || issue.getProjectId().isBlank()) {
+
+        if (issue.getParentId() != null && issue.getParentId().isBlank()) {
+            issue.setParentId(null);
+        }
+
+        if (issue.getParentId() != null) {
+            // Subtask: it always belongs to the project and sprint of its parent
+            Issue parent = findIssue(issue.getParentId());
+            if (parent.getParentId() != null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "A subtask cannot have its own subtasks");
+            }
+            issue.setProjectId(parent.getProjectId());
+            issue.setSprintId(parent.getSprintId());
+        } else if (issue.getProjectId() == null || issue.getProjectId().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Project is required");
         }
+
         if (issue.getStatus() == null || issue.getStatus().isBlank()) {
             issue.setStatus("TODO");
         }
         checkStatus(issue.getStatus());
+
         if (issue.getComments() == null) {
             issue.setComments(new ArrayList<>());
         }
+
+        // The reporter is the logged-in user (taken from the token)
+        issue.setReporterId(userId);
+
         return issueRepository.save(issue);
     }
 
@@ -68,6 +106,13 @@ public class IssueController {
     @GetMapping("/project/{projectId}")
     public List<Issue> getIssuesByProject(@PathVariable String projectId) {
         return issueRepository.findByProjectId(projectId);
+    }
+
+    // GET SUBTASKS OF A PARENT
+    @GetMapping("/{id}/subtasks")
+    public List<Issue> getSubtasks(@PathVariable String id) {
+        findIssue(id);
+        return issueRepository.findByParentId(id);
     }
 
     // GET BY ID
@@ -92,18 +137,34 @@ public class IssueController {
         issue.setPriority(updated.getPriority());
         issue.setAssigneeId(updated.getAssigneeId());
         issue.setOrder(updated.getOrder());
-        issue.setSprintId(updated.getSprintId());
+
+        String oldSprintId = issue.getSprintId();
+        if (issue.getParentId() != null) {
+            // A subtask always follows the sprint of its parent
+            issue.setSprintId(findIssue(issue.getParentId()).getSprintId());
+        } else {
+            issue.setSprintId(updated.getSprintId());
+        }
+
         if (updated.getComments() != null) {
             issue.setComments(updated.getComments());
         }
         issue.setUpdatedAt(Instant.now());
-        return issueRepository.save(issue);
+
+        Issue saved = issueRepository.save(issue);
+
+        // If a parent moved to another sprint, its subtasks move with it
+        if (saved.getParentId() == null && !Objects.equals(oldSprintId, saved.getSprintId())) {
+            moveSubtasks(saved);
+        }
+        return saved;
     }
 
-    // DELETE
+    // DELETE (deleting a parent also deletes its subtasks)
     @DeleteMapping("/{id}")
     public void deleteIssue(@PathVariable String id) {
         Issue issue = findIssue(id);
+        issueRepository.deleteAll(issueRepository.findByParentId(issue.getId()));
         issueRepository.deleteById(issue.getObjectId());
     }
 }
