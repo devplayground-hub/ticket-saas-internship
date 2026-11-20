@@ -21,8 +21,6 @@ public class Issue {
     private String priority;    
     private String projectId;
     private String parentId;
-    private List<String> blockedByIds;
-    private String parentId;
     private List <String> blockedByIds;
     private String sprintId;
     private String reporterId;
