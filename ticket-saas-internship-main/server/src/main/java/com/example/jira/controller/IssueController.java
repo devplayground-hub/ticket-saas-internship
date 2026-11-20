@@ -81,6 +81,12 @@ public class IssueController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "A subtask cannot have its own subtasks");
             }
+             
+                    if ("DONE".equals(parent.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Reopen the parent issue before adding a new subtask");
+            }
+
             issue.setProjectId(parent.getProjectId());
             issue.setSprintId(parent.getSprintId());
         } else if (issue.getProjectId() == null || issue.getProjectId().isBlank()) {
