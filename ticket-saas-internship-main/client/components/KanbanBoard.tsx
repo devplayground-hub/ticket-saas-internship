@@ -127,6 +127,8 @@ const KanbanBoard = () => {
       });
     } catch (err) {
       console.error("Failed to update issue", err);
+            const message = (err as any)?.response?.data?.message;
+      if (message) alert(message);
       setIssues((prev) => prev.map((i) => (i.id === issueId ? issue : i)));
     }
   };
