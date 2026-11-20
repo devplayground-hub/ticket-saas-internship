@@ -131,6 +131,18 @@ public class IssueController {
         }
         checkStatus(updated.getStatus());
 
+        // A parent cannot be Done while some of its subtasks are not Done
+        if ("DONE".equals(updated.getStatus()) && issue.getParentId() == null) {
+            List<Issue> subtasks = issueRepository.findByParentId(issue.getId());
+            long openCount = subtasks.stream()
+                    .filter(s -> !"DONE".equals(s.getStatus()))
+                    .count();
+            if (openCount > 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Complete all " + openCount + " open subtask(s) before marking this issue as Done");
+            }
+        }
+
         issue.setTitle(updated.getTitle());
         issue.setDescription(updated.getDescription());
         issue.setStatus(updated.getStatus());
