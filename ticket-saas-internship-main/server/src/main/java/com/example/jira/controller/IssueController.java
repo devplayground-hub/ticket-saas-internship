@@ -163,6 +163,19 @@ public class IssueController {
             }
         }
 
+        // An issue cannot be started or finished while a blocking issue is not Done
+        boolean statusChanged = !Objects.equals(updated.getStatus(), issue.getStatus());
+        if (statusChanged && !"TODO".equals(updated.getStatus())) {
+            List<Issue> open = openBlockers(issue);
+            if (!open.isEmpty()) {
+                String names = open.stream()
+                        .map(Issue::getTitle)
+                        .collect(Collectors.joining(", "));
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Blocked by: " + names + ". Complete them first");
+            }
+        }
+
         issue.setTitle(updated.getTitle());
         issue.setDescription(updated.getDescription());
         issue.setStatus(updated.getStatus());
