@@ -212,4 +212,51 @@ public class IssueController {
         issueRepository.deleteAll(issueRepository.findByParentId(issue.getId()));
         issueRepository.deleteById(issue.getObjectId());
     }
+        // ADD A DEPENDENCY: issue {id} is blocked by issue {blockerId}
+    @PostMapping("/{id}/blockers/{blockerId}")
+    public Issue addBlocker(@PathVariable String id, @PathVariable String blockerId) {
+        Issue issue = findIssue(id);
+        Issue blocker = findIssue(blockerId);
+
+        if (issue.getId().equals(blocker.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An issue cannot block itself");
+        }
+        if (!Objects.equals(issue.getProjectId(), blocker.getProjectId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Both issues must be in the same project");
+        }
+
+        List<String> ids = issue.getBlockedByIds() == null
+                ? new ArrayList<>()
+                : new ArrayList<>(issue.getBlockedByIds());
+
+        if (ids.contains(blocker.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This dependency already exists");
+        }
+        // A started issue cannot get a new blocker that is still open
+        if (!"TODO".equals(issue.getStatus()) && !"DONE".equals(blocker.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "This issue has already started, so it cannot get an open blocker");
+        }
+
+        ids.add(blocker.getId());
+        issue.setBlockedByIds(ids);
+        issue.setUpdatedAt(Instant.now());
+        return issueRepository.save(issue);
+    }
+
+    // REMOVE A DEPENDENCY
+    @DeleteMapping("/{id}/blockers/{blockerId}")
+    public Issue removeBlocker(@PathVariable String id, @PathVariable String blockerId) {
+        Issue issue = findIssue(id);
+
+        List<String> ids = issue.getBlockedByIds() == null
+                ? new ArrayList<>()
+                : new ArrayList<>(issue.getBlockedByIds());
+        ids.remove(blockerId);
+
+        issue.setBlockedByIds(ids);
+        issue.setUpdatedAt(Instant.now());
+        return issueRepository.save(issue);
+    }
 }
