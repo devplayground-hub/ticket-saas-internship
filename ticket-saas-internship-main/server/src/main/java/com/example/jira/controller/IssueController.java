@@ -55,6 +55,19 @@ public class IssueController {
         }
     }
 
+    // Returns the blocking issues that are not Done yet
+    private List<Issue> openBlockers(Issue issue) {
+        List<String> ids = issue.getBlockedByIds() == null ? List.of() : issue.getBlockedByIds();
+        List<ObjectId> objectIds = ids.stream().map(this::parseId).toList();
+
+        List<Issue> blockers = new ArrayList<>();
+        issueRepository.findAllById(objectIds).forEach(blockers::add);
+
+        return blockers.stream()
+                .filter(b -> !"DONE".equals(b.getStatus()))
+                .toList();
+    }
+
     // Move all subtasks of a parent into the parent's sprint
     private void moveSubtasks(Issue parent) {
         for (Issue sub : issueRepository.findByParentId(parent.getId())) {
