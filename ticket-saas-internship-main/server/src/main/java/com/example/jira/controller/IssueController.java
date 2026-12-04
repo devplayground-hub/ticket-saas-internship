@@ -1,14 +1,14 @@
 package com.example.jira.controller;
 
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashSet;
 
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
@@ -24,7 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.jira.model.Issue;
+import com.example.jira.model.Notification;
 import com.example.jira.repository.IssueRepository;
+import com.example.jira.repository.NotificationRepository;
 
 @RestController
 @RequestMapping("/api/issues")
@@ -33,9 +35,12 @@ public class IssueController {
     private static final Set<String> VALID_STATUSES = Set.of("TODO", "IN_PROGRESS", "DONE");
 
     private final IssueRepository issueRepository;
+    private final NotificationRepository notificationRepository;
 
-    public IssueController(IssueRepository issueRepository) {
+    public IssueController(IssueRepository issueRepository,
+                           NotificationRepository notificationRepository) {
         this.issueRepository = issueRepository;
+        this.notificationRepository = notificationRepository;
     }
 
     private ObjectId parseId(String id) {
@@ -71,6 +76,51 @@ public class IssueController {
                 .toList();
     }
 
+    // True if "targetId" is already blocking "start", directly or through other issues
+    private boolean dependsOn(Issue start, String targetId) {
+        Set<String> visited = new HashSet<>();
+        Deque<Issue> stack = new ArrayDeque<>();
+        stack.push(start);
+
+        while (!stack.isEmpty()) {
+            Issue current = stack.pop();
+            if (current.getBlockedByIds() == null) {
+                continue;
+            }
+            for (String id : current.getBlockedByIds()) {
+                if (id.equals(targetId)) {
+                    return true;
+                }
+                if (visited.add(id)) {
+                    issueRepository.findById(parseId(id)).ifPresent(stack::push);
+                }
+            }
+        }
+        return false;
+    }
+
+    // Tell the assignee of every waiting issue that one of its blockers is Done
+    private void notifyUnblocked(Issue done) {
+        for (Issue waiting : issueRepository.findBlockedBy(done.getId())) {
+            if (waiting.getAssigneeId() == null || waiting.getAssigneeId().isBlank()) {
+                continue;
+            }
+
+            int stillOpen = openBlockers(waiting).size();
+            String message = "\"" + done.getTitle() + "\" is Done. ";
+            message += stillOpen == 0
+                    ? "\"" + waiting.getTitle() + "\" is ready to start"
+                    : "\"" + waiting.getTitle() + "\" still waits for " + stillOpen + " more issue(s)";
+
+            Notification n = new Notification();
+            n.setUserId(waiting.getAssigneeId());
+            n.setIssueId(waiting.getId());
+            n.setProjectId(waiting.getProjectId());
+            n.setMessage(message);
+            notificationRepository.save(n);
+        }
+    }
+
     // Move all subtasks of a parent into the parent's sprint
     private void moveSubtasks(Issue parent) {
         for (Issue sub : issueRepository.findByParentId(parent.getId())) {
@@ -98,8 +148,8 @@ public class IssueController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "A subtask cannot have its own subtasks");
             }
-             
-                    if ("DONE".equals(parent.getStatus())) {
+
+            if ("DONE".equals(parent.getStatus())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Reopen the parent issue before adding a new subtask");
             }
@@ -201,6 +251,11 @@ public class IssueController {
 
         Issue saved = issueRepository.save(issue);
 
+        // If this issue just became Done, tell the people waiting for it
+        if (statusChanged && "DONE".equals(saved.getStatus())) {
+            notifyUnblocked(saved);
+        }
+
         // If a parent moved to another sprint, its subtasks move with it
         if (saved.getParentId() == null && !Objects.equals(oldSprintId, saved.getSprintId())) {
             moveSubtasks(saved);
@@ -215,7 +270,8 @@ public class IssueController {
         issueRepository.deleteAll(issueRepository.findByParentId(issue.getId()));
         issueRepository.deleteById(issue.getObjectId());
     }
-        // ADD A DEPENDENCY: issue {id} is blocked by issue {blockerId}
+
+    // ADD A DEPENDENCY: issue {id} is blocked by issue {blockerId}
     @PostMapping("/{id}/blockers/{blockerId}")
     public Issue addBlocker(@PathVariable String id, @PathVariable String blockerId) {
         Issue issue = findIssue(id);
@@ -236,6 +292,14 @@ public class IssueController {
         if (ids.contains(blocker.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This dependency already exists");
         }
+
+        // Block circular dependencies (A blocks B, B blocks C, C blocks A)
+        if (dependsOn(blocker, issue.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Circular dependency: \"" + blocker.getTitle()
+                            + "\" is already blocked by \"" + issue.getTitle() + "\"");
+        }
+
         // A started issue cannot get a new blocker that is still open
         if (!"TODO".equals(issue.getStatus()) && !"DONE".equals(blocker.getStatus())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
