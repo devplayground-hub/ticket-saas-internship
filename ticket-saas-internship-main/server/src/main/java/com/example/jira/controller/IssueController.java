@@ -284,6 +284,13 @@ public class IssueController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Both issues must be in the same project");
         }
+        
+         // A parent and its own subtask cannot block each other (they would wait for each other forever)
+        if (Objects.equals(issue.getParentId(), blocker.getId())
+                || Objects.equals(blocker.getParentId(), issue.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A parent issue and its subtask cannot block each other");
+        }
 
         List<String> ids = issue.getBlockedByIds() == null
                 ? new ArrayList<>()
