@@ -83,6 +83,21 @@ const KanbanCard = ({ issue, isOverlay = false, onClick }: KanbanCardProps) => {
         {issue.title}
       </p>
 
+      {(issue.parentId || issue.blockedByIds?.length > 0) && (
+        <div className="mb-2 flex gap-1">
+          {issue.parentId && (
+            <span className="rounded bg-[#DEEBFF] px-1.5 py-0.5 text-[10px] font-semibold text-[#0747A6]">
+              Subtask
+            </span>
+          )}
+          {issue.blockedByIds?.length > 0 && (
+            <span className="rounded bg-[#FFEBE6] px-1.5 py-0.5 text-[10px] font-semibold text-[#BF2600]">
+              Blocked by {issue.blockedByIds.length}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Meta */}
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
