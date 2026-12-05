@@ -183,7 +183,10 @@ const KanbanBoard = () => {
       <IssueModel
         issue={selectedIssue}
         isOpen={!!selectedIssue}
-        onClose={() => setSelectedIssue(null)}
+          onClose={() => {
+          setSelectedIssue(null);
+          fetchIssues();
+        }}
       />
 
       {/* ✅ FIXED: stable DragOverlay portal */}
