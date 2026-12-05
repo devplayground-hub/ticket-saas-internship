@@ -86,8 +86,14 @@ const IssueRelations = ({
   const blocking = allIssues.filter((i) =>
     (i.blockedByIds ?? []).includes(issue.id),
   );
+ 
+  // Not itself, not already a blocker, and not its own parent or subtask
   const candidates = allIssues.filter(
-    (i) => i.id !== issue.id && !blockedByIds.includes(i.id),
+    (i) =>
+      i.id !== issue.id &&
+      !blockedByIds.includes(i.id) &&
+      i.id !== issue.parentId &&
+      i.parentId !== issue.id,
   );
 
   // Runs an action, shows the server's error message if it fails, then reloads
