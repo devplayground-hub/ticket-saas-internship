@@ -15,6 +15,7 @@ public interface IssueRepository extends MongoRepository<Issue, ObjectId> {
     // Issues that list the given issue in their blockedByIds
     @Query("{ 'blockedByIds': ?0 }")
     List<Issue> findBlockedBy(String blockerId);
+    List<Issue> findBySprintId(String sprintId);
 }
 
 
