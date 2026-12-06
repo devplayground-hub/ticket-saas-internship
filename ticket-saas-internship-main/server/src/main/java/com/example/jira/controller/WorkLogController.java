@@ -1,5 +1,6 @@
 package com.example.jira.controller;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
@@ -12,19 +13,24 @@ import java.util.stream.Collectors;
 
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.jira.model.AuditLog;
 import com.example.jira.model.Issue;
 import com.example.jira.model.Project;
 import com.example.jira.model.Sprint;
 import com.example.jira.model.WorkLog;
+import com.example.jira.repository.AuditLogRepository;
 import com.example.jira.repository.IssueRepository;
 import com.example.jira.repository.Projectrepository;
 import com.example.jira.repository.SprintRepository;
@@ -44,15 +50,18 @@ public class WorkLogController {
     private final IssueRepository issueRepository;
     private final Projectrepository projectrepository;
     private final SprintRepository sprintRepository;
+    private final AuditLogRepository auditLogRepository;
 
     public WorkLogController(WorkLogRepository workLogRepository,
                              IssueRepository issueRepository,
                              Projectrepository projectrepository,
-                             SprintRepository sprintRepository) {
+                             SprintRepository sprintRepository,
+                             AuditLogRepository auditLogRepository) {
         this.workLogRepository = workLogRepository;
         this.issueRepository = issueRepository;
         this.projectrepository = projectrepository;
         this.sprintRepository = sprintRepository;
+        this.auditLogRepository = auditLogRepository;
     }
 
     private ObjectId parseId(String id, String label) {
@@ -73,6 +82,11 @@ public class WorkLogController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
     }
 
+    private WorkLog findWorkLog(String id) {
+        return workLogRepository.findById(parseId(id, "time entry"))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Time entry not found"));
+    }
+
     private boolean isProjectMember(Project project, String userId) {
         return userId.equals(project.getOwnerId())
                 || (project.getMemberIds() != null && project.getMemberIds().contains(userId));
@@ -83,8 +97,45 @@ public class WorkLogController {
         return isProjectMember(project, userId) || userId.equals(issue.getAssigneeId());
     }
 
+    // Only the assignee of the issue or the project manager (owner) may change time entries
+    private void checkCanModify(WorkLog log, String userId) {
+        Issue issue = findIssue(log.getIssueId());
+        Project project = findProject(issue.getProjectId());
+        boolean isAssignee = userId.equals(issue.getAssigneeId());
+        boolean isManager = userId.equals(project.getOwnerId());
+        if (!isAssignee && !isManager) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only the assignee of this issue or the project manager can change time entries");
+        }
+    }
+
+    private void requireConfirm(boolean confirm) {
+        if (!confirm) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Please confirm this change (send confirm=true)");
+        }
+    }
+
     private static double round2(double value) {
         return Math.round(value * 100.0) / 100.0;
+    }
+
+    // One line that describes an entry, used in the audit log
+    private String summary(WorkLog log) {
+        return log.getLogDate() + " | " + log.getHours() + " h | " + log.getDescription();
+    }
+
+    private void audit(String action, WorkLog log, String userId, String before, String after) {
+        AuditLog entry = new AuditLog();
+        entry.setAction(action);
+        entry.setEntityType("WORKLOG");
+        entry.setEntityId(log.getId());
+        entry.setIssueId(log.getIssueId());
+        entry.setProjectId(log.getProjectId());
+        entry.setUserId(userId);
+        entry.setBefore(before);
+        entry.setAfter(after);
+        auditLogRepository.save(entry);
     }
 
     // Checks the entry and returns its date
@@ -171,6 +222,58 @@ public class WorkLogController {
         result.put("totalHours", round2(total));
         result.put("logs", logs);
         return result;
+    }
+
+    // EDIT A TIME ENTRY (needs confirm=true, recorded in the audit log)
+    @PutMapping("/worklogs/{id}")
+    public WorkLog updateWorkLog(@PathVariable String id,
+                                 @RequestBody WorkLogRequest req,
+                                 @RequestParam(defaultValue = "false") boolean confirm,
+                                 @RequestAttribute("userId") String userId) {
+        WorkLog log = findWorkLog(id);
+        checkCanModify(log, userId);
+        requireConfirm(confirm);
+
+        LocalDate date = validate(req);
+
+        String before = summary(log);
+        log.setLogDate(date.toString());
+        log.setHours(round2(req.hours()));
+        log.setDescription(req.description().trim());
+        log.setUpdatedAt(Instant.now());
+        WorkLog saved = workLogRepository.save(log);
+
+        audit("WORKLOG_UPDATED", saved, userId, before, summary(saved));
+        return saved;
+    }
+
+    // DELETE A TIME ENTRY (needs confirm=true, recorded in the audit log)
+    @DeleteMapping("/worklogs/{id}")
+    public Map<String, String> deleteWorkLog(@PathVariable String id,
+                                             @RequestParam(defaultValue = "false") boolean confirm,
+                                             @RequestAttribute("userId") String userId) {
+        WorkLog log = findWorkLog(id);
+        checkCanModify(log, userId);
+        requireConfirm(confirm);
+
+        String before = summary(log);
+        workLogRepository.deleteById(log.getObjectId());
+
+        audit("WORKLOG_DELETED", log, userId, before, "");
+        return Map.of("message", "Time entry deleted");
+    }
+
+    // AUDIT LOG OF THE TIME ENTRIES OF AN ISSUE (newest first)
+    @GetMapping("/issues/{issueId}/worklogs/audit")
+    public List<AuditLog> getWorkLogAudit(@PathVariable String issueId,
+                                          @RequestAttribute("userId") String userId) {
+        Issue issue = findIssue(issueId);
+        Project project = findProject(issue.getProjectId());
+        if (!canAccessIssue(project, issue, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only project members can see the audit log");
+        }
+        return auditLogRepository.findByIssueIdOrderByCreatedAtDesc(issue.getId());
     }
 
     // TOTAL LOGGED HOURS OF A SPRINT (all issues in the sprint)
