@@ -10,6 +10,7 @@ import { Badge } from "./ui/badge";
 import axiosInstance from "@/lib/Axiosinstance";
 import { useAuth } from "@/lib/AuthContext";
 import IssueRelations from "./IssueRelations";
+import TimeTracking from "./TimeTracking";
 
 const priorityLabels: Record<string, string> = {
   HIGH: "High",
