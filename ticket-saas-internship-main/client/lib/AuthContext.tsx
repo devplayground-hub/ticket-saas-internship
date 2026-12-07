@@ -12,6 +12,7 @@ type User = {
   group?: string;
   token?: string;
   createdAt?: any;
+  phone?: string;
 };
 
 export type Project = {
