@@ -1,5 +1,7 @@
 package com.example.jira.controller;
 
+import java.util.Map;
+
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -8,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,6 +29,12 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/users")
 public class Usercontroller {
 
+    public record ProfileRequest(String name, String phone, String group, String avatar) {
+    }
+
+    public record PasswordRequest(String currentPassword, String newPassword) {
+    }
+
     @Autowired
     private UserRepository userRepository;
 
@@ -43,6 +52,19 @@ public class Usercontroller {
         }
     }
 
+    private User findUser(String id) {
+        return userRepository.findById(parseId(id))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    }
+
+    // A user may only change their own account (the caller comes from the JWT)
+    private void requireSelf(String id, String callerId) {
+        if (!id.equals(callerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You can only change your own account");
+        }
+    }
+
     private AuthResponse toAuthResponse(User user) {
         String token = jwtUtil.generateToken(user.getId(), user.getEmail(), user.getRole());
         return new AuthResponse(
@@ -52,7 +74,53 @@ public class Usercontroller {
                 user.getRole(),
                 user.getGroup(),
                 user.getAvatar(),
+                user.getPhone(),
+                user.getCreatedAt(),
                 token);
+    }
+
+    // Phone is optional. Spaces, dashes and brackets are removed, 7 to 15 digits, "+" allowed in front
+    private String cleanPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+        String cleaned = phone.replaceAll("[\\s\\-()]", "");
+        if (!cleaned.matches("^\\+?[0-9]{7,15}$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Phone number must have 7 to 15 digits (a leading + is allowed)");
+        }
+        return cleaned;
+    }
+
+    private void checkStrongPassword(String pw) {
+        if (pw == null || pw.length() < 8) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "New password must be at least 8 characters");
+        }
+        if (pw.length() > 64) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "New password can be at most 64 characters");
+        }
+        if (pw.chars().anyMatch(Character::isWhitespace)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "New password must not contain spaces");
+        }
+        if (pw.chars().noneMatch(Character::isUpperCase)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "New password needs at least one uppercase letter");
+        }
+        if (pw.chars().noneMatch(Character::isLowerCase)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "New password needs at least one lowercase letter");
+        }
+        if (pw.chars().noneMatch(Character::isDigit)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "New password needs at least one number");
+        }
+        if (pw.chars().allMatch(Character::isLetterOrDigit)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "New password needs at least one special character");
+        }
     }
 
     // SIGNUP
@@ -97,24 +165,74 @@ public class Usercontroller {
     // GET USER BY ID
     @GetMapping("/{id}")
     public User getUserById(@PathVariable String id) {
-        return userRepository.findById(parseId(id))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        return findUser(id);
     }
 
-    // EDIT PROFILE
+    // EDIT PROFILE (only your own; email and role cannot be changed here)
     @PutMapping("/{id}")
-    public User editProfile(@PathVariable String id, @RequestBody User updatedUser) {
-        User user = userRepository.findById(parseId(id))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    public User editProfile(@PathVariable String id,
+                            @RequestBody ProfileRequest req,
+                            @RequestAttribute("userId") String callerId) {
+        requireSelf(id, callerId);
+        User user = findUser(id);
 
-        if (updatedUser.getName() == null || updatedUser.getName().isBlank()) {
+        if (req.name() == null || req.name().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name is required");
         }
+        String name = req.name().trim();
+        if (name.length() < 2 || name.length() > 50) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Name must be 2 to 50 characters");
+        }
 
-        user.setName(updatedUser.getName().trim());
-        user.setGroup(updatedUser.getGroup());
-        user.setAvatar(updatedUser.getAvatar());
+        user.setName(name);
+        user.setPhone(cleanPhone(req.phone()));
+
+        if (req.group() != null) {
+            String group = req.group().trim();
+            if (group.length() > 50) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Group can be at most 50 characters");
+            }
+            user.setGroup(group);
+        }
+
+        if (req.avatar() != null) {
+            if (req.avatar().length() > 500) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Avatar link is too long");
+            }
+            user.setAvatar(req.avatar());
+        }
 
         return userRepository.save(user);
+    }
+
+    // CHANGE PASSWORD (needs the current password and a strong new one)
+    @PutMapping("/{id}/password")
+    public Map<String, String> changePassword(@PathVariable String id,
+                                              @RequestBody PasswordRequest req,
+                                              @RequestAttribute("userId") String callerId) {
+        requireSelf(id, callerId);
+        User user = findUser(id);
+
+        if (req.currentPassword() == null || req.currentPassword().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is required");
+        }
+        // 400 and not 401, because the app logs the user out on every 401
+        if (!passwordEncoder.matches(req.currentPassword(), user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
+        }
+
+        checkStrongPassword(req.newPassword());
+
+        if (req.newPassword().equals(req.currentPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "New password must be different from the current password");
+        }
+
+        user.setPassword(passwordEncoder.encode(req.newPassword()));
+        userRepository.save(user);
+        return Map.of("message", "Password changed");
     }
 }

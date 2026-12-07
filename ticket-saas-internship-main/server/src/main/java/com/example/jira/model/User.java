@@ -83,6 +83,14 @@ public class User {
         this.avatar = avatar;
     }
 
+        public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
