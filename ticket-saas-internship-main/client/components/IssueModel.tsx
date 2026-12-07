@@ -129,7 +129,7 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
                 {localIssue.title}
               </h2>
                       <IssueRelations key={localIssue.id} issue={localIssue} />
-                      <TimeTracking key={localIssue.id} issue={localIssue} />
+                      <TimeTracking key={`time-${localIssue.id}`} issue={localIssue} />
              
               <h3 className="text-sm font-semibold mb-2">Description</h3>
               <p className="text-sm text-[#42526E] mb-8">
