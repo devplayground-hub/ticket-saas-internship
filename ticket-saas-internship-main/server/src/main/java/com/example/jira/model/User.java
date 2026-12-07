@@ -7,6 +7,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+
 @Document(collection = "users")
 public class User {
 
@@ -19,6 +20,7 @@ public class User {
     private String role;
     private String group;
     private String avatar;
+    private String phone;
     private Instant createdAt = Instant.now();
 
     public String getId() {
