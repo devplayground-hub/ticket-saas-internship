@@ -110,7 +110,7 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0 gap-0 border-none shadow-2xl">
+       <DialogContent aria-describedby={undefined} className="...">
         <DialogHeader className="p-4 border-b">
           <DialogTitle className="text-sm font-semibold text-[#5E6C84]">
             {localIssue?.title ?? "Loading issue…"}
