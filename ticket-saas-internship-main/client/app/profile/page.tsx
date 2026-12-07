@@ -1,4 +1,7 @@
-"use client"
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Mail, Save } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,29 +14,109 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/AuthContext";
-import { Mail, Save } from "lucide-react";
-import React from "react";
+import axiosInstance from "@/lib/Axiosinstance";
 
-const page = () => {
-  const {user}=useAuth()
-  // const user = {
-  //   id: "user-1",
-  //   name: "John Doe",
-  //   email: "john@example.com",
-  //   role: "ADMIN",
-  //   group: "Engineering",
-  //   avatar: "https://i.pravatar.cc/150?u=john",
-  //   createdAt: new Date().toISOString(),
-  // };
+type Message = { type: "ok" | "error"; text: string } | null;
+
+const getErrorMessage = (err: any) => {
+  if (err?.response) {
+    return err.response.data?.message || "Something went wrong. Please try again.";
+  }
+  return "Cannot reach the server. Please try again later.";
+};
+
+const MessageBox = ({ message }: { message: Message }) => {
+  if (!message) return null;
+  const style =
+    message.type === "ok"
+      ? "border-green-200 bg-green-50 text-green-700"
+      : "border-red-200 bg-red-50 text-red-700";
+  return (
+    <div className={`rounded-md border p-3 text-sm ${style}`}>{message.text}</div>
+  );
+};
+
+const ProfilePage = () => {
+  const { user, login } = useAuth();
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [profileMessage, setProfileMessage] = useState<Message>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordMessage, setPasswordMessage] = useState<Message>(null);
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  // Fill the form once the logged-in user is known
+  useEffect(() => {
+    if (user) {
+      setName(user.name ?? "");
+      setPhone(user.phone ?? "");
+    }
+  }, [user?.id]);
+
   if (!user) {
     return <div className="p-6">User not found</div>;
   }
+
+  const saveProfile = async () => {
+    setSavingProfile(true);
+    setProfileMessage(null);
+    try {
+      const res = await axiosInstance.put(`/api/users/${user.id}`, {
+        name,
+        phone,
+        group: user.group,
+        avatar: user.avatar,
+      });
+      // Keep the saved login (and its token) in sync with the new details
+      login({
+        ...user,
+        name: res.data.name,
+        phone: res.data.phone,
+        group: res.data.group,
+        avatar: res.data.avatar,
+      });
+      setName(res.data.name);
+      setPhone(res.data.phone ?? "");
+      setProfileMessage({ type: "ok", text: "Profile updated" });
+    } catch (err) {
+      setProfileMessage({ type: "error", text: getErrorMessage(err) });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const changePassword = async () => {
+    setPasswordMessage(null);
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage({ type: "error", text: "New passwords do not match" });
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await axiosInstance.put(`/api/users/${user.id}/password`, {
+        currentPassword,
+        newPassword,
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordMessage({ type: "ok", text: "Password changed" });
+    } catch (err) {
+      setPasswordMessage({ type: "error", text: getErrorMessage(err) });
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col p-6 overflow-auto bg-[#F4F5F7]">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-[#172B4D] mb-2">
-          Profile Settings
-        </h1>
+        <h1 className="text-3xl font-bold text-[#172B4D] mb-2">Profile Settings</h1>
         <p className="text-[#5E6C84]">
           Manage your personal information and preferences
         </p>
@@ -52,9 +135,7 @@ const page = () => {
                   <AvatarImage src={user.avatar || "/placeholder.svg"} />
                   <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
                 </Avatar>
-                <h2 className="text-xl font-semibold text-[#172B4D]">
-                  {user.name}
-                </h2>
+                <h2 className="text-xl font-semibold text-[#172B4D]">{user.name}</h2>
                 <Badge className="mt-2">{user.role}</Badge>
               </div>
 
@@ -63,15 +144,17 @@ const page = () => {
                   <Mail className="h-4 w-4 text-[#5E6C84]" />
                   <span className="text-[#172B4D]">{user.email}</span>
                 </div>
+                {user.phone && (
+                  <div className="flex items-center gap-3 text-sm">
+                    <span className="text-[#5E6C84]">Phone:</span>
+                    <span className="text-[#172B4D]">{user.phone}</span>
+                  </div>
+                )}
                 <div className="flex items-center gap-3 text-sm">
                   <span className="text-[#5E6C84]">Group:</span>
                   <Badge variant="outline">{user?.group}</Badge>
                 </div>
               </div>
-
-              <Button className="w-full bg-[#0052CC] text-white hover:bg-[#0747A6]">
-                Edit Profile Picture
-              </Button>
             </div>
           </CardContent>
         </Card>
@@ -81,19 +164,30 @@ const page = () => {
           {/* Personal Information */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-[#172B4D]">
-                Personal Information
-              </CardTitle>
+              <CardTitle className="text-[#172B4D]">Personal Information</CardTitle>
               <CardDescription>Update your contact details</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
+                <MessageBox message={profileMessage} />
                 <div>
                   <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
                     Full Name
                   </label>
                   <Input
-                    defaultValue={user.name}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="focus-visible:ring-[#0052CC]"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
+                    Phone
+                  </label>
+                  <Input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+91 98765 43210"
                     className="focus-visible:ring-[#0052CC]"
                   />
                 </div>
@@ -101,38 +195,88 @@ const page = () => {
                   <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
                     Email
                   </label>
-                  <Input
-                    type="email"
-                    defaultValue={user.email}
-                    className="focus-visible:ring-[#0052CC]"
-                  />
+                  <Input type="email" disabled value={user.email} />
+                  <p className="mt-1 text-xs text-[#5E6C84]">
+                    Email change with a confirmation link will be added soon.
+                  </p>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
                       Role
                     </label>
-                    <Input
-                      disabled
-                      defaultValue={user.role}
-                      className="focus-visible:ring-[#0052CC]"
-                    />
+                    <Input disabled value={user.role} />
                   </div>
                   <div>
                     <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
                       Team
                     </label>
-                    <Input
-                      disabled
-                      defaultValue={user?.group}
-                      className="focus-visible:ring-[#0052CC]"
-                    />
+                    <Input disabled value={user?.group ?? ""} />
                   </div>
                 </div>
                 <div className="flex justify-end pt-4">
-                  <Button className="bg-[#0052CC] text-white hover:bg-[#0747A6]">
+                  <Button
+                    className="bg-[#0052CC] text-white hover:bg-[#0747A6]"
+                    disabled={savingProfile}
+                    onClick={saveProfile}
+                  >
                     <Save className="h-4 w-4 mr-2" />
-                    Save Changes
+                    {savingProfile ? "Saving..." : "Save Changes"}
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Change Password */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-[#172B4D]">Change Password</CardTitle>
+              <CardDescription>
+                At least 8 characters with an uppercase letter, a lowercase letter,
+                a number and a special character
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <MessageBox message={passwordMessage} />
+                <div>
+                  <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
+                    Current Password
+                  </label>
+                  <Input
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
+                    New Password
+                  </label>
+                  <Input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
+                    Confirm New Password
+                  </label>
+                  <Input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                  />
+                </div>
+                <div className="flex justify-end pt-2">
+                  <Button
+                    className="bg-[#0052CC] text-white hover:bg-[#0747A6]"
+                    disabled={savingPassword}
+                    onClick={changePassword}
+                  >
+                    {savingPassword ? "Saving..." : "Change Password"}
                   </Button>
                 </div>
               </div>
@@ -143,24 +287,16 @@ const page = () => {
           <Card>
             <CardHeader>
               <CardTitle className="text-[#172B4D]">Activity</CardTitle>
-              <CardDescription>
-                Your account activity information
-              </CardDescription>
+              <CardDescription>Your account activity information</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
-                <div className="flex justify-between text-sm">
-                  <span className="text-[#5E6C84]">Account Created</span>
-                  <span className="text-[#172B4D] font-semibold">
-                    {new Date(user?.createdAt).toLocaleDateString()}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm border-t pt-3">
-                  <span className="text-[#5E6C84]">Last Login</span>
-                  <span className="text-[#172B4D] font-semibold">
-                    Today at 2:45 PM
-                  </span>
-                </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-[#5E6C84]">Account Created</span>
+                <span className="text-[#172B4D] font-semibold">
+                  {user.createdAt
+                    ? new Date(user.createdAt).toLocaleDateString()
+                    : "-"}
+                </span>
               </div>
             </CardContent>
           </Card>
@@ -170,4 +306,4 @@ const page = () => {
   );
 };
 
-export default page;
+export default ProfilePage;
