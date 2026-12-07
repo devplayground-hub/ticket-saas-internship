@@ -128,7 +128,8 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
               <h2 className="text-2xl font-semibold mb-4">
                 {localIssue.title}
               </h2>
-        <IssueRelations key={localIssue.id} issue={localIssue} />
+                      <IssueRelations key={localIssue.id} issue={localIssue} />
+                      <TimeTracking key={localIssue.id} issue={localIssue} />
              
               <h3 className="text-sm font-semibold mb-2">Description</h3>
               <p className="text-sm text-[#42526E] mb-8">
