@@ -277,6 +277,10 @@ const ProfilePage = () => {
                     onClick={changePassword}
                   >
                     {savingPassword ? "Saving..." : "Change Password"}
+                      const [newEmail, setNewEmail] = useState("");
+                      const [emailPassword, setEmailPassword] = useState("");
+                      const [emailMessage, setEmailMessage] = useState<Message>(null);
+                      const [savingEmail, setSavingEmail] = useState(false);
                   </Button>
                 </div>
               </div>
