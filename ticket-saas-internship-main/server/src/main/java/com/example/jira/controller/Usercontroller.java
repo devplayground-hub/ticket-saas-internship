@@ -48,6 +48,12 @@ public class Usercontroller {
     public record PasswordRequest(String currentPassword, String newPassword) {
     }
 
+    public record EmailChangeRequest(String newEmail, String password) {
+    }
+
+    private static final Logger log = LoggerFactory.getLogger(Usercontroller.class);
+    private static final String EMAIL_PATTERN = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+
     @Autowired
     private UserRepository userRepository;
 
@@ -56,6 +62,15 @@ public class Usercontroller {
 
     @Autowired
     private JwtUtil jwtUtil;
+
+    @Autowired
+    private EmailService emailService;
+
+    @Value("${app.backend-url:http://localhost:8080}")
+    private String backendUrl;
+
+    @Value("${app.frontend-url:http://localhost:3000}")
+    private String frontendUrl;
 
     private ObjectId parseId(String id) {
         try {
@@ -133,6 +148,15 @@ public class Usercontroller {
         if (pw.chars().allMatch(Character::isLetterOrDigit)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "New password needs at least one special character");
+        }
+    }
+
+    private static String sha256(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -225,20 +249,14 @@ public class Usercontroller {
     @PutMapping("/{id}/password")
     public Map<String, String> changePassword(@PathVariable String id,
                                               @RequestBody PasswordRequest req,
-                                              @RequestAttribute("userId") String callerId)
-                                              
-                                              
-                                              {
+                                              @RequestAttribute("userId") String callerId) {
         requireSelf(id, callerId);
         User user = findUser(id);
-
-        
 
         if (req.currentPassword() == null || req.currentPassword().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is required");
         }
 
-        
         // 400 and not 401, because the app logs the user out on every 401
         if (!passwordEncoder.matches(req.currentPassword(), user.getPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
@@ -254,8 +272,95 @@ public class Usercontroller {
         user.setPassword(passwordEncoder.encode(req.newPassword()));
         userRepository.save(user);
         return Map.of("message", "Password changed");
-
-        
     }
-    
+
+    // REQUEST AN EMAIL CHANGE: a confirmation link is sent to the new address
+    @PostMapping("/{id}/email-change")
+    public Map<String, String> requestEmailChange(@PathVariable String id,
+                                                  @RequestBody EmailChangeRequest req,
+                                                  @RequestAttribute("userId") String callerId) {
+        requireSelf(id, callerId);
+        User user = findUser(id);
+
+        if (req.password() == null || req.password().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is required");
+        }
+        // 400 and not 401, because the app logs the user out on every 401
+        if (!passwordEncoder.matches(req.password(), user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is incorrect");
+        }
+
+        if (req.newEmail() == null || req.newEmail().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "New email is required");
+        }
+        String newEmail = req.newEmail().trim().toLowerCase();
+        if (!newEmail.matches(EMAIL_PATTERN)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is not valid");
+        }
+        if (newEmail.equals(user.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This is already your email");
+        }
+        if (userRepository.findByEmail(newEmail).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+        }
+
+        // A random one-time token. Only its hash is saved, the link carries the real token
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+
+        user.setPendingEmail(newEmail);
+        user.setEmailChangeTokenHash(sha256(token));
+        user.setEmailChangeExpiresAt(Instant.now().plusSeconds(30 * 60));
+        userRepository.save(user);
+
+        String link = backendUrl + "/api/users/confirm-email?token=" + token;
+        try {
+            emailService.send(newEmail, "Confirm your new email address",
+                    "Hi " + user.getName() + ",\n\n"
+                            + "Open this link within 30 minutes to confirm your new email address:\n"
+                            + link + "\n\n"
+                            + "If you did not ask for this, you can ignore this email.");
+        } catch (RuntimeException e) {
+            log.error("Could not send the email change link", e);
+            user.setPendingEmail(null);
+            user.setEmailChangeTokenHash(null);
+            user.setEmailChangeExpiresAt(null);
+            userRepository.save(user);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Could not send the email. Please try again later");
+        }
+
+        return Map.of("message", "We sent a confirmation link to " + newEmail
+                + ". It is valid for 30 minutes");
+    }
+
+    // CONFIRM AN EMAIL CHANGE (the link from the email, works without login)
+    @GetMapping("/confirm-email")
+    public ResponseEntity<Void> confirmEmail(@RequestParam String token) {
+        String result = "invalid";
+
+        User user = userRepository.findByEmailChangeTokenHash(sha256(token)).orElse(null);
+        if (user != null) {
+            if (user.getEmailChangeExpiresAt() == null
+                    || user.getEmailChangeExpiresAt().isBefore(Instant.now())) {
+                result = "expired";
+            } else if (userRepository.findByEmail(user.getPendingEmail()).isPresent()) {
+                result = "taken";
+            } else {
+                user.setEmail(user.getPendingEmail());
+                result = "success";
+            }
+
+            // The link works only once
+            user.setPendingEmail(null);
+            user.setEmailChangeTokenHash(null);
+            user.setEmailChangeExpiresAt(null);
+            userRepository.save(user);
+        }
+
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .header("Location", frontendUrl + "/profile?emailChange=" + result)
+                .build();
+    }
 }
