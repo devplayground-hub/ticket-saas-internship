@@ -225,13 +225,20 @@ public class Usercontroller {
     @PutMapping("/{id}/password")
     public Map<String, String> changePassword(@PathVariable String id,
                                               @RequestBody PasswordRequest req,
-                                              @RequestAttribute("userId") String callerId) {
+                                              @RequestAttribute("userId") String callerId)
+                                              
+                                              
+                                              {
         requireSelf(id, callerId);
         User user = findUser(id);
+
+        
 
         if (req.currentPassword() == null || req.currentPassword().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is required");
         }
+
+        
         // 400 and not 401, because the app logs the user out on every 401
         if (!passwordEncoder.matches(req.currentPassword(), user.getPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
@@ -247,5 +254,8 @@ public class Usercontroller {
         user.setPassword(passwordEncoder.encode(req.newPassword()));
         userRepository.save(user);
         return Map.of("message", "Password changed");
+
+        
     }
+    
 }
