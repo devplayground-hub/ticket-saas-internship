@@ -50,12 +50,53 @@ const ProfilePage = () => {
   const [passwordMessage, setPasswordMessage] = useState<Message>(null);
   const [savingPassword, setSavingPassword] = useState(false);
 
+  const [newEmail, setNewEmail] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailMessage, setEmailMessage] = useState<Message>(null);
+  const [savingEmail, setSavingEmail] = useState(false);
+
   // Fill the form once the logged-in user is known
   useEffect(() => {
     if (user) {
       setName(user.name ?? "");
       setPhone(user.phone ?? "");
     }
+  }, [user?.id]);
+
+  // Result of clicking the confirmation link from the email
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get("emailChange");
+    if (!result) return;
+    const texts: Record<string, string> = {
+      success: "Your email address was changed",
+      expired: "This confirmation link has expired. Please request a new one",
+      taken: "This email address is already used by another account",
+      invalid: "This confirmation link is not valid or was already used",
+    };
+    setEmailMessage({
+      type: result === "success" ? "ok" : "error",
+      text: texts[result] ?? "Unknown result",
+    });
+    window.history.replaceState(null, "", "/profile");
+  }, []);
+
+  // Refresh the saved login with the latest details from the server
+  useEffect(() => {
+    if (!user?.id) return;
+    axiosInstance
+      .get(`/api/users/${user.id}`)
+      .then((res) => {
+        login({
+          ...user,
+          email: res.data.email,
+          name: res.data.name,
+          phone: res.data.phone,
+          group: res.data.group,
+          avatar: res.data.avatar,
+          createdAt: res.data.createdAt,
+        });
+      })
+      .catch(() => {});
   }, [user?.id]);
 
   if (!user) {
@@ -110,6 +151,24 @@ const ProfilePage = () => {
       setPasswordMessage({ type: "error", text: getErrorMessage(err) });
     } finally {
       setSavingPassword(false);
+    }
+  };
+
+  const requestEmailChange = async () => {
+    setEmailMessage(null);
+    setSavingEmail(true);
+    try {
+      const res = await axiosInstance.post(`/api/users/${user.id}/email-change`, {
+        newEmail,
+        password: emailPassword,
+      });
+      setNewEmail("");
+      setEmailPassword("");
+      setEmailMessage({ type: "ok", text: res.data.message });
+    } catch (err) {
+      setEmailMessage({ type: "error", text: getErrorMessage(err) });
+    } finally {
+      setSavingEmail(false);
     }
   };
 
@@ -197,7 +256,7 @@ const ProfilePage = () => {
                   </label>
                   <Input type="email" disabled value={user.email} />
                   <p className="mt-1 text-xs text-[#5E6C84]">
-                    Email change with a confirmation link will be added soon.
+                    To change your email, use the Change Email card below.
                   </p>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
@@ -277,10 +336,51 @@ const ProfilePage = () => {
                     onClick={changePassword}
                   >
                     {savingPassword ? "Saving..." : "Change Password"}
-                      const [newEmail, setNewEmail] = useState("");
-                      const [emailPassword, setEmailPassword] = useState("");
-                      const [emailMessage, setEmailMessage] = useState<Message>(null);
-                      const [savingEmail, setSavingEmail] = useState(false);
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Change Email */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-[#172B4D]">Change Email</CardTitle>
+              <CardDescription>
+                We send a confirmation link to the new address. Your email changes
+                only after you open it (valid for 30 minutes).
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <MessageBox message={emailMessage} />
+                <div>
+                  <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
+                    New Email
+                  </label>
+                  <Input
+                    type="email"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
+                    Your Password
+                  </label>
+                  <Input
+                    type="password"
+                    value={emailPassword}
+                    onChange={(e) => setEmailPassword(e.target.value)}
+                  />
+                </div>
+                <div className="flex justify-end pt-2">
+                  <Button
+                    className="bg-[#0052CC] text-white hover:bg-[#0747A6]"
+                    disabled={savingEmail}
+                    onClick={requestEmailChange}
+                  >
+                    {savingEmail ? "Sending..." : "Send confirmation link"}
                   </Button>
                 </div>
               </div>
