@@ -22,6 +22,15 @@ public class User {
     private String group;
     private String avatar;
     private String phone;
+        
+    // Used for the email change. @JsonIgnore keeps them out of every API response
+    @JsonIgnore
+    private String pendingEmail;
+    @JsonIgnore
+    private String emailChangeTokenHash;
+    @JsonIgnore
+   
+    private Instant emailChangeExpiresAt;
     private Instant createdAt = Instant.now();
 
     public String getId() {
@@ -91,6 +100,15 @@ public class User {
     public void setPhone(String phone) {
         this.phone = phone;
     }
+
+    public String getPendingEmail() { return pendingEmail; }
+    public void setPendingEmail(String pendingEmail) { this.pendingEmail = pendingEmail; }
+
+    public String getEmailChangeTokenHash() { return emailChangeTokenHash; }
+    public void setEmailChangeTokenHash(String emailChangeTokenHash) { this.emailChangeTokenHash = emailChangeTokenHash; }
+
+    public Instant getEmailChangeExpiresAt() { return emailChangeExpiresAt; }
+    public void setEmailChangeExpiresAt(Instant emailChangeExpiresAt) { this.emailChangeExpiresAt = emailChangeExpiresAt; }
 
     public Instant getCreatedAt() {
         return createdAt;
