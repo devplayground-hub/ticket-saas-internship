@@ -20,8 +20,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             "/",
             "/health",
             "/api/users/login",
-            "/api/users/signup");
-
+            "/api/users/signup",
+            "/api/users/confirm-email");
     private final JwtUtil jwtUtil;
 
     public JwtAuthFilter(JwtUtil jwtUtil) {
