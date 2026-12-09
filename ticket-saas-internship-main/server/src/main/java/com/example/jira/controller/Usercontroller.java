@@ -1,6 +1,13 @@
 package com.example.jira.controller;
 
 import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
 
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +22,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import com.example.jira.dto.AuthResponse;
 import com.example.jira.dto.LoginRequest;
@@ -22,6 +34,7 @@ import com.example.jira.dto.SignupRequest;
 import com.example.jira.model.User;
 import com.example.jira.repository.UserRepository;
 import com.example.jira.security.JwtUtil;
+import com.example.jira.service.EmailService;
 
 import jakarta.validation.Valid;
 
