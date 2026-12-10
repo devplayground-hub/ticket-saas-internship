@@ -215,7 +215,21 @@ const ProfilePage = () => {
       setUploadingAvatar(false);
     }
   };
-
+ 
+    const deactivateAccount = async () => {
+    setDeactivateMessage(null);
+    setDeactivating(true);
+    try {
+      await axiosInstance.post(`/api/users/${user.id}/deactivate`, {
+        password: deactivatePassword,
+      });
+      logout();
+      window.location.href = "/login";
+    } catch (err) {
+      setDeactivateMessage({ type: "error", text: getErrorMessage(err) });
+      setDeactivating(false);
+    }
+  };
   return (
     <div className="flex h-full flex-col p-6 overflow-auto bg-[#F4F5F7]">
       <div className="mb-8">
@@ -448,6 +462,66 @@ const ProfilePage = () => {
                     {savingEmail ? "Sending..." : "Send confirmation link"}
                   </Button>
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+
+                    {/* Deactivate Account */}
+          <Card className="border-red-200">
+            <CardHeader>
+              <CardTitle className="text-red-700">Deactivate Account</CardTitle>
+              <CardDescription>
+                You will be logged out and will not be able to log in. Your tickets
+                and history are kept.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <MessageBox message={deactivateMessage} />
+                {!showDeactivate ? (
+                  <div className="flex justify-end">
+                    <Button
+                      variant="outline"
+                      className="border-red-300 text-red-700 hover:bg-red-50"
+                      onClick={() => setShowDeactivate(true)}
+                    >
+                      Deactivate my account
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <label className="text-sm font-semibold text-[#172B4D] mb-1 block">
+                        Enter your password to confirm
+                      </label>
+                      <Input
+                        type="password"
+                        value={deactivatePassword}
+                        onChange={(e) => setDeactivatePassword(e.target.value)}
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        disabled={deactivating}
+                        onClick={() => {
+                          setShowDeactivate(false);
+                          setDeactivatePassword("");
+                          setDeactivateMessage(null);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        className="bg-red-600 text-white hover:bg-red-700"
+                        disabled={deactivating}
+                        onClick={deactivateAccount}
+                      >
+                        {deactivating ? "Deactivating..." : "Yes, deactivate"}
+                      </Button>
+                    </div>
+                  </>
+                )}
               </div>
             </CardContent>
           </Card>
