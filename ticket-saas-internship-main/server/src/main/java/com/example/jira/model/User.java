@@ -9,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 
+
 @Document(collection = "users")
 public class User {
 
@@ -22,6 +23,7 @@ public class User {
     private String group;
     private String avatar;
     private String phone;
+    private boolean active = true;
         
     // Used for the email change. @JsonIgnore keeps them out of every API response
     @JsonIgnore
@@ -109,6 +111,9 @@ public class User {
 
     public Instant getEmailChangeExpiresAt() { return emailChangeExpiresAt; }
     public void setEmailChangeExpiresAt(Instant emailChangeExpiresAt) { this.emailChangeExpiresAt = emailChangeExpiresAt; }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 
     public Instant getCreatedAt() {
         return createdAt;
