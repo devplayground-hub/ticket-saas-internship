@@ -64,6 +64,7 @@ public class Usercontroller {
 
     private static final Logger log = LoggerFactory.getLogger(Usercontroller.class);
     private static final String EMAIL_PATTERN = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+    
 
     @Autowired
     private UserRepository userRepository;
