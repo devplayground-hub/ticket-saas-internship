@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Mail, Save } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Camera, Mail, Save } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,9 @@ import { useAuth } from "@/lib/AuthContext";
 import axiosInstance from "@/lib/Axiosinstance";
 
 type Message = { type: "ok" | "error"; text: string } | null;
+
+const AVATAR_TYPES = ["image/jpeg", "image/png"];
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
 const getErrorMessage = (err: any) => {
   if (err?.response) {
@@ -54,6 +57,10 @@ const ProfilePage = () => {
   const [emailPassword, setEmailPassword] = useState("");
   const [emailMessage, setEmailMessage] = useState<Message>(null);
   const [savingEmail, setSavingEmail] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [avatarMessage, setAvatarMessage] = useState<Message>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   // Fill the form once the logged-in user is known
   useEffect(() => {
@@ -111,7 +118,6 @@ const ProfilePage = () => {
         name,
         phone,
         group: user.group,
-        avatar: user.avatar,
       });
       // Keep the saved login (and its token) in sync with the new details
       login({
@@ -172,6 +178,38 @@ const ProfilePage = () => {
     }
   };
 
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // lets the user pick the same file again
+    if (!file) return;
+
+    setAvatarMessage(null);
+    if (!AVATAR_TYPES.includes(file.type)) {
+      setAvatarMessage({ type: "error", text: "Only JPG and PNG images are allowed" });
+      return;
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      setAvatarMessage({ type: "error", text: "Image must be 2 MB or smaller" });
+      return;
+    }
+
+    setUploadingAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await axiosInstance.put(`/api/users/${user.id}/avatar`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      // Keep the saved login in sync so the new photo shows everywhere
+      login({ ...user, avatar: res.data.avatar });
+      setAvatarMessage({ type: "ok", text: "Profile photo updated" });
+    } catch (err) {
+      setAvatarMessage({ type: "error", text: getErrorMessage(err) });
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col p-6 overflow-auto bg-[#F4F5F7]">
       <div className="mb-8">
@@ -196,6 +234,27 @@ const ProfilePage = () => {
                 </Avatar>
                 <h2 className="text-xl font-semibold text-[#172B4D]">{user.name}</h2>
                 <Badge className="mt-2">{user.role}</Badge>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="hidden"
+                  onChange={handleAvatarChange}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  disabled={uploadingAvatar}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Camera className="h-4 w-4 mr-2" />
+                  {uploadingAvatar ? "Uploading..." : "Change Photo"}
+                </Button>
+                <p className="mt-2 text-xs text-[#5E6C84]">JPG or PNG, up to 2 MB</p>
+                <div className="mt-3 w-full">
+                  <MessageBox message={avatarMessage} />
+                </div>
               </div>
 
               <div className="space-y-3 pt-4 border-t">
