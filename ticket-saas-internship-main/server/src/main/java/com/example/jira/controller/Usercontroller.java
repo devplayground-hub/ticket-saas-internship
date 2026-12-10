@@ -271,6 +271,27 @@ public class Usercontroller {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is required");
         }
 
+            // DEACTIVATE ACCOUNT (only your own; needs the password; all data is kept)
+    @PostMapping("/{id}/deactivate")
+    public Map<String, String> deactivateAccount(@PathVariable String id,
+                                                 @RequestBody DeactivateRequest req,
+                                                 @RequestAttribute("userId") String callerId) {
+        requireSelf(id, callerId);
+        User user = findUser(id);
+
+        if (req.password() == null || req.password().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is required");
+        }
+        // 400 and not 401, because the app logs the user out on every 401
+        if (!passwordEncoder.matches(req.password(), user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is incorrect");
+        }
+
+        user.setActive(false);
+        userRepository.save(user);
+        return Map.of("message", "Account deactivated");
+    } 
+
         // 400 and not 401, because the app logs the user out on every 401
         if (!passwordEncoder.matches(req.currentPassword(), user.getPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
@@ -350,6 +371,8 @@ public class Usercontroller {
     public Map<String, String> requestEmailChange(@PathVariable String id,
                                                   @RequestBody EmailChangeRequest req,
                                                   @RequestAttribute("userId") String callerId) {
+        public record DeactivateRequest(String password) {
+    }
         requireSelf(id, callerId);
         User user = findUser(id);
 
@@ -428,6 +451,10 @@ public class Usercontroller {
             user.setEmailChangeTokenHash(null);
             user.setEmailChangeExpiresAt(null);
             userRepository.save(user);
+        }
+
+                if (!user.isActive()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account is deactivated");
         }
 
         return ResponseEntity.status(HttpStatus.FOUND)
