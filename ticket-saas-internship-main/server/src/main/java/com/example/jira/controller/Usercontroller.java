@@ -64,7 +64,9 @@ public class Usercontroller {
 
     private static final Logger log = LoggerFactory.getLogger(Usercontroller.class);
     private static final String EMAIL_PATTERN = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
-    
+    private static final long MAX_AVATAR_BYTES = 2L * 1024 * 1024;
+    private static final int AVATAR_SIZE = 256;
+    private static final Set<String> ALLOWED_AVATAR_TYPES = Set.of("image/jpeg", "image/png");
 
     @Autowired
     private UserRepository userRepository;
@@ -284,6 +286,63 @@ public class Usercontroller {
         user.setPassword(passwordEncoder.encode(req.newPassword()));
         userRepository.save(user);
         return Map.of("message", "Password changed");
+    }
+
+    // UPLOAD PROFILE PHOTO (only your own; JPG or PNG up to 2 MB)
+    @PutMapping(value = "/{id}/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, String> uploadAvatar(@PathVariable String id,
+                                            @RequestParam("file") MultipartFile file,
+                                            @RequestAttribute("userId") String callerId) {
+        requireSelf(id, callerId);
+        User user = findUser(id);
+
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please choose an image");
+        }
+        if (file.getSize() > MAX_AVATAR_BYTES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Image must be 2 MB or smaller");
+        }
+        if (!ALLOWED_AVATAR_TYPES.contains(file.getContentType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only JPG and PNG images are allowed");
+        }
+
+        // Really decode the file: a fake image (for example an .exe renamed to .png) returns null here
+        BufferedImage source;
+        try {
+            source = ImageIO.read(file.getInputStream());
+        } catch (IOException e) {
+            source = null;
+        }
+        if (source == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This file is not a valid image");
+        }
+
+        // Cut the biggest centered square, then shrink it to 256 x 256
+        int side = Math.min(source.getWidth(), source.getHeight());
+        int x = (source.getWidth() - side) / 2;
+        int y = (source.getHeight() - side) / 2;
+        BufferedImage square = source.getSubimage(x, y, side, side);
+
+        BufferedImage small = new BufferedImage(AVATAR_SIZE, AVATAR_SIZE, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = small.createGraphics();
+        g.setColor(Color.WHITE); // transparent PNG parts become white
+        g.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(square, 0, 0, AVATAR_SIZE, AVATAR_SIZE, null);
+        g.dispose();
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try {
+            ImageIO.write(small, "jpg", out);
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not process the image");
+        }
+
+        String dataUrl = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(out.toByteArray());
+        user.setAvatar(dataUrl);
+        userRepository.save(user);
+
+        return Map.of("avatar", dataUrl);
     }
 
     // REQUEST AN EMAIL CHANGE: a confirmation link is sent to the new address
