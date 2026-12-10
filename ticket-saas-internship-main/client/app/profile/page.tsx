@@ -20,7 +20,6 @@ type Message = { type: "ok" | "error"; text: string } | null;
 
 const AVATAR_TYPES = ["image/jpeg", "image/png"];
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-const { user, login, logout } = useAuth();
 
 const getErrorMessage = (err: any) => {
   if (err?.response) {
@@ -41,7 +40,8 @@ const MessageBox = ({ message }: { message: Message }) => {
 };
 
 const ProfilePage = () => {
-  const { user, login } = useAuth();
+  // Hooks must stay INSIDE the component (only one useAuth call in this file)
+  const { user, login, logout } = useAuth();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -215,8 +215,8 @@ const ProfilePage = () => {
       setUploadingAvatar(false);
     }
   };
- 
-    const deactivateAccount = async () => {
+
+  const deactivateAccount = async () => {
     setDeactivateMessage(null);
     setDeactivating(true);
     try {
@@ -230,6 +230,7 @@ const ProfilePage = () => {
       setDeactivating(false);
     }
   };
+
   return (
     <div className="flex h-full flex-col p-6 overflow-auto bg-[#F4F5F7]">
       <div className="mb-8">
@@ -323,6 +324,9 @@ const ProfilePage = () => {
                     Phone
                   </label>
                   <Input
+                    name="phone"
+                    type="tel"
+                    autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+91 98765 43210"
@@ -384,6 +388,7 @@ const ProfilePage = () => {
                   </label>
                   <Input
                     type="password"
+                    autoComplete="current-password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                   />
@@ -394,6 +399,7 @@ const ProfilePage = () => {
                   </label>
                   <Input
                     type="password"
+                    autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                   />
@@ -404,6 +410,7 @@ const ProfilePage = () => {
                   </label>
                   <Input
                     type="password"
+                    autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                   />
@@ -449,6 +456,7 @@ const ProfilePage = () => {
                   </label>
                   <Input
                     type="password"
+                    autoComplete="current-password"
                     value={emailPassword}
                     onChange={(e) => setEmailPassword(e.target.value)}
                   />
@@ -466,7 +474,7 @@ const ProfilePage = () => {
             </CardContent>
           </Card>
 
-                    {/* Deactivate Account */}
+          {/* Deactivate Account */}
           <Card className="border-red-200">
             <CardHeader>
               <CardTitle className="text-red-700">Deactivate Account</CardTitle>
@@ -496,6 +504,7 @@ const ProfilePage = () => {
                       </label>
                       <Input
                         type="password"
+                        autoComplete="current-password"
                         value={deactivatePassword}
                         onChange={(e) => setDeactivatePassword(e.target.value)}
                       />
