@@ -20,6 +20,7 @@ type Message = { type: "ok" | "error"; text: string } | null;
 
 const AVATAR_TYPES = ["image/jpeg", "image/png"];
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+const { user, login, logout } = useAuth();
 
 const getErrorMessage = (err: any) => {
   if (err?.response) {
@@ -61,6 +62,11 @@ const ProfilePage = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarMessage, setAvatarMessage] = useState<Message>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  const [showDeactivate, setShowDeactivate] = useState(false);
+  const [deactivatePassword, setDeactivatePassword] = useState("");
+  const [deactivateMessage, setDeactivateMessage] = useState<Message>(null);
+  const [deactivating, setDeactivating] = useState(false);
 
   // Fill the form once the logged-in user is known
   useEffect(() => {
