@@ -73,10 +73,11 @@ const KanbanBoard = () => {
     }
   };
 
-  useEffect(() => {
-    fetchIssues();
-  }, [selectedProject?.id]);
-
+    // Live updates: when anyone changes a ticket of this project, load the data again
+  useProjectRealtime(selectedProject?.id, () => {
+    fetchIssues(true);
+  });
+  
   /* =====================
      Drag handlers
   ===================== */
