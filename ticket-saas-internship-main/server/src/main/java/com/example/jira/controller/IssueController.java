@@ -27,6 +27,7 @@ import com.example.jira.model.Issue;
 import com.example.jira.model.Notification;
 import com.example.jira.repository.IssueRepository;
 import com.example.jira.repository.NotificationRepository;
+import com.example.jira.service.RealtimeService;
 
 @RestController
 @RequestMapping("/api/issues")
@@ -36,11 +37,14 @@ public class IssueController {
 
     private final IssueRepository issueRepository;
     private final NotificationRepository notificationRepository;
+    private final RealtimeService realtimeService;
 
     public IssueController(IssueRepository issueRepository,
-                           NotificationRepository notificationRepository) {
+                           NotificationRepository notificationRepository,
+                           RealtimeService realtimeService) {
         this.issueRepository = issueRepository;
         this.notificationRepository = notificationRepository;
+        this.realtimeService = realtimeService;
     }
 
     private ObjectId parseId(String id) {
@@ -172,7 +176,9 @@ public class IssueController {
         // The reporter is the logged-in user (taken from the token)
         issue.setReporterId(userId);
 
-        return issueRepository.save(issue);
+        Issue saved = issueRepository.save(issue);
+        realtimeService.issueChanged("CREATED", saved.getProjectId(), saved.getId(), userId);
+        return saved;
     }
 
     // GET BY PROJECT
@@ -196,7 +202,9 @@ public class IssueController {
 
     // UPDATE
     @PutMapping("/{id}")
-    public Issue updateIssue(@PathVariable String id, @RequestBody Issue updated) {
+    public Issue updateIssue(@PathVariable String id,
+                             @RequestBody Issue updated,
+                             @RequestAttribute("userId") String userId) {
         Issue issue = findIssue(id);
 
         if (updated.getTitle() == null || updated.getTitle().isBlank()) {
@@ -260,20 +268,27 @@ public class IssueController {
         if (saved.getParentId() == null && !Objects.equals(oldSprintId, saved.getSprintId())) {
             moveSubtasks(saved);
         }
+
+        realtimeService.issueChanged("UPDATED", saved.getProjectId(), saved.getId(), userId);
         return saved;
     }
 
     // DELETE (deleting a parent also deletes its subtasks)
     @DeleteMapping("/{id}")
-    public void deleteIssue(@PathVariable String id) {
+    public void deleteIssue(@PathVariable String id,
+                            @RequestAttribute("userId") String userId) {
         Issue issue = findIssue(id);
+        String projectId = issue.getProjectId();
         issueRepository.deleteAll(issueRepository.findByParentId(issue.getId()));
         issueRepository.deleteById(issue.getObjectId());
+        realtimeService.issueChanged("DELETED", projectId, id, userId);
     }
 
     // ADD A DEPENDENCY: issue {id} is blocked by issue {blockerId}
     @PostMapping("/{id}/blockers/{blockerId}")
-    public Issue addBlocker(@PathVariable String id, @PathVariable String blockerId) {
+    public Issue addBlocker(@PathVariable String id,
+                            @PathVariable String blockerId,
+                            @RequestAttribute("userId") String userId) {
         Issue issue = findIssue(id);
         Issue blocker = findIssue(blockerId);
 
@@ -284,8 +299,8 @@ public class IssueController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Both issues must be in the same project");
         }
-        
-         // A parent and its own subtask cannot block each other (they would wait for each other forever)
+
+        // A parent and its own subtask cannot block each other (they would wait for each other forever)
         if (Objects.equals(issue.getParentId(), blocker.getId())
                 || Objects.equals(blocker.getParentId(), issue.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -316,12 +331,17 @@ public class IssueController {
         ids.add(blocker.getId());
         issue.setBlockedByIds(ids);
         issue.setUpdatedAt(Instant.now());
-        return issueRepository.save(issue);
+
+        Issue saved = issueRepository.save(issue);
+        realtimeService.issueChanged("UPDATED", saved.getProjectId(), saved.getId(), userId);
+        return saved;
     }
 
     // REMOVE A DEPENDENCY
     @DeleteMapping("/{id}/blockers/{blockerId}")
-    public Issue removeBlocker(@PathVariable String id, @PathVariable String blockerId) {
+    public Issue removeBlocker(@PathVariable String id,
+                               @PathVariable String blockerId,
+                               @RequestAttribute("userId") String userId) {
         Issue issue = findIssue(id);
 
         List<String> ids = issue.getBlockedByIds() == null
@@ -331,6 +351,9 @@ public class IssueController {
 
         issue.setBlockedByIds(ids);
         issue.setUpdatedAt(Instant.now());
-        return issueRepository.save(issue);
+
+        Issue saved = issueRepository.save(issue);
+        realtimeService.issueChanged("UPDATED", saved.getProjectId(), saved.getId(), userId);
+        return saved;
     }
 }
