@@ -3,6 +3,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
 import axiosInstance from "@/lib/Axiosinstance";
+import { useProjectRealtime } from "@/lib/useProjectRealtime";
+
 import {
   ChevronDown,
   ChevronRight,
