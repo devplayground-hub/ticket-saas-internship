@@ -20,6 +20,7 @@ import KanbanCard from "./KanbanCard";
 import IssueModel from "./IssueModel";
 import axiosInstance from "@/lib/Axiosinstance";
 import { useAuth } from "@/lib/AuthContext";
+import { useProjectRealtime } from "@/lib/useProjectRealtime";
 
 const STATUS_COLUMNS = [
   { id: "TODO", title: "To Do" },
@@ -49,22 +50,26 @@ const KanbanBoard = () => {
     useSensor(KeyboardSensor)
   );
 
-  /* =====================
-     Fetch issues
-  ===================== */
-  const fetchIssues = async () => {
+     // silent = true loads the data again without showing "Loading board..."
+  const fetchIssues = async (silent = false) => {
     if (!selectedProject?.id) return;
 
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await axiosInstance.get(
         `/api/issues/project/${selectedProject.id}`
       );
       setIssues(res.data);
+
+      // Keep the open ticket window fresh (null closes it if the ticket was deleted)
+      setSelectedIssue((current: any) => {
+        if (!current) return current;
+        return res.data.find((i: any) => i.id === current.id) ?? null;
+      });
     } catch (err) {
       console.error("Failed to load issues", err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
