@@ -71,14 +71,12 @@ const page = () => {
   const [newTitle, setNewTitle] = useState("");
   const [loading, setLoading] = useState(false);
 
-  /* =====================
-     Fetch backlog data
-  ===================== */
-  const fetchData = async () => {
+    // silent = true loads the data again without showing "Loading backlog..."
+  const fetchData = async (silent = false) => {
     if (!selectedProject?.id) return;
 
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const issuesRes = await axiosInstance.get(
         `/api/issues/project/${selectedProject.id}`,
       );
@@ -90,13 +88,13 @@ const page = () => {
     } catch (err) {
       console.error("Failed to load backlog", err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchData();
-  }, [selectedProject?.id]);
+   // Live updates: when anyone changes a ticket of this project, load the data again
+  useProjectRealtime(selectedProject?.id, () => {
+    fetchData(true);
+  });
 
   /* =====================
      Create backlog issue
