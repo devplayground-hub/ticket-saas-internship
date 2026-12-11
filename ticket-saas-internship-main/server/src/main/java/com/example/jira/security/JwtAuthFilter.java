@@ -15,17 +15,21 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-    // These paths can be used without a token
+    // These paths can be used without a token.
+    // /ws is the WebSocket door: a browser cannot send a header there,
+    // so the token is checked later, inside the STOMP CONNECT message.
     private static final Set<String> PUBLIC_PATHS = Set.of(
             "/",
             "/health",
             "/api/users/login",
             "/api/users/signup",
-            "/api/users/confirm-email");
-    private final JwtUtil jwtUtil;
+            "/api/users/confirm-email",
+            "/ws");
 
-    public JwtAuthFilter(JwtUtil jwtUtil) {
-        this.jwtUtil = jwtUtil;
+    private final TokenChecker tokenChecker;
+
+    public JwtAuthFilter(TokenChecker tokenChecker) {
+        this.tokenChecker = tokenChecker;
     }
 
     @Override
@@ -44,7 +48,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         Map<String, String> claims = null;
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
-            claims = jwtUtil.validate(header.substring(7));
+            claims = tokenChecker.check(header.substring(7));
         }
 
         if (claims == null) {
