@@ -33,7 +33,7 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
   const [localIssue, setLocalIssue] = useState<any>(null);
 
   useEffect(() => {
-    if   }, [isOpen, issue?.id, issue?.updatedAt]) return;
+    if (!isOpen || !issue?.id) return;
 
     const fetchIssue = async () => {
       try {
@@ -47,7 +47,7 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
     };
 
     fetchIssue();
-  }, [isOpen, issue?.id]);
+     }, [isOpen, issue?.id, issue?.updatedAt]);
 
   useEffect(() => {
     if (!localIssue?.assigneeId) {
