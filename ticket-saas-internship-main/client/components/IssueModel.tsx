@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { MoreHorizontal, Trash2, ExternalLink } from "lucide-react";
@@ -9,6 +9,7 @@ import { Textarea } from "./ui/textarea";
 import { Badge } from "./ui/badge";
 import axiosInstance from "@/lib/Axiosinstance";
 import { useAuth } from "@/lib/AuthContext";
+import { useIssueRealtime } from "@/lib/useIssueRealtime";
 import IssueRelations from "./IssueRelations";
 import TimeTracking from "./TimeTracking";
 
@@ -32,6 +33,16 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
   const [loading, setLoading] = useState(false);
   const [localIssue, setLocalIssue] = useState<any>(null);
 
+  // Goes up by one on every change in the project, so the panels below load their data again
+  const [refreshKey, setRefreshKey] = useState(0);
+  const lastTypingSent = useRef(0);
+
+  const { viewers, typing, sendTyping } = useIssueRealtime(
+    isOpen ? issue?.id : undefined,
+    issue?.projectId,
+    () => setRefreshKey((k) => k + 1)
+  );
+
   useEffect(() => {
     if (!isOpen || !issue?.id) return;
 
@@ -47,7 +58,7 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
     };
 
     fetchIssue();
-     }, [isOpen, issue?.id, issue?.updatedAt]);
+  }, [isOpen, issue?.id, issue?.updatedAt]);
 
   useEffect(() => {
     if (!localIssue?.assigneeId) {
@@ -112,9 +123,31 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
     <Dialog open={isOpen} onOpenChange={onClose}>
        <DialogContent aria-describedby={undefined} className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader className="p-4 border-b">
-          <DialogTitle className="text-sm font-semibold text-[#5E6C84]">
-            {localIssue?.title ?? "Loading issue…"}
-          </DialogTitle>
+          <div className="flex items-center justify-between gap-3 pr-6">
+            <DialogTitle className="text-sm font-semibold text-[#5E6C84]">
+              {localIssue?.title ?? "Loading issue…"}
+            </DialogTitle>
+            {viewers.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#6B778C]">Also viewing</span>
+                <div className="flex -space-x-2">
+                  {viewers.slice(0, 4).map((v) => (
+                    <Avatar
+                      key={v.id}
+                      title={v.name}
+                      className="h-6 w-6 border-2 border-white"
+                    >
+                      <AvatarImage src={v.avatar} />
+                      <AvatarFallback>{v.name?.[0]}</AvatarFallback>
+                    </Avatar>
+                  ))}
+                </div>
+                {viewers.length > 4 && (
+                  <span className="text-xs text-[#6B778C]">+{viewers.length - 4}</span>
+                )}
+              </div>
+            )}
+          </div>
         </DialogHeader>
 
         {!localIssue || loading ? (
@@ -128,8 +161,8 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
               <h2 className="text-2xl font-semibold mb-4">
                 {localIssue.title}
               </h2>
-                      <IssueRelations key={localIssue.id} issue={localIssue} />
-                      <TimeTracking key={`time-${localIssue.id}`} issue={localIssue} />
+                      <IssueRelations key={localIssue.id} issue={localIssue} refreshKey={refreshKey} />
+                      <TimeTracking key={`time-${localIssue.id}`} issue={localIssue} refreshKey={refreshKey} />
              
               <h3 className="text-sm font-semibold mb-2">Description</h3>
               <p className="text-sm text-[#42526E] mb-8">
@@ -170,10 +203,24 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
                   <AvatarFallback>ME</AvatarFallback>
                 </Avatar>
                 <div className="flex-1">
+                  {typing.length > 0 && (
+                    <p className="mb-1 text-xs italic text-[#6B778C]">
+                      {typing.map((t) => t.name).join(", ")}{" "}
+                      {typing.length === 1 ? "is" : "are"} typing...
+                    </p>
+                  )}
                   <Textarea
                     placeholder="Add a comment..."
                     value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
+                    onChange={(e) => {
+                      setCommentText(e.target.value);
+                      // Tell the others at most once every 2 seconds
+                      const now = Date.now();
+                      if (now - lastTypingSent.current > 2000) {
+                        lastTypingSent.current = now;
+                        sendTyping();
+                      }
+                    }}
                   />
                   <div className="flex justify-end mt-2">
                     <Button
