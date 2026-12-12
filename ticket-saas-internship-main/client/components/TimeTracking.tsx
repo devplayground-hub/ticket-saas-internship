@@ -23,7 +23,14 @@ const actionLabels: Record<string, string> = {
   WORKLOG_DELETED: "Deleted",
 };
 
-const TimeTracking = ({ issue }: { issue: any }) => {
+const TimeTracking = ({
+  issue,
+  refreshKey = 0,
+}: {
+  issue: any;
+  refreshKey?: number;
+}) => {
+
   const { user, selectedProject } = useAuth();
 
   const [logs, setLogs] = useState<any[]>([]);
@@ -65,8 +72,7 @@ const TimeTracking = ({ issue }: { issue: any }) => {
     } else {
       setSprintTotal(null);
     }
-  }, [issue?.id, issue?.sprintId]);
-
+  }, [issue?.id, issue?.sprintId, refreshKey]);
   const loadAudit = useCallback(async () => {
     if (!issue?.id) return;
     try {
