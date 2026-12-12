@@ -35,6 +35,7 @@ import com.example.jira.repository.IssueRepository;
 import com.example.jira.repository.Projectrepository;
 import com.example.jira.repository.SprintRepository;
 import com.example.jira.repository.WorkLogRepository;
+import com.example.jira.service.RealtimeService;
 
 @RestController
 @RequestMapping("/api")
@@ -51,17 +52,20 @@ public class WorkLogController {
     private final Projectrepository projectrepository;
     private final SprintRepository sprintRepository;
     private final AuditLogRepository auditLogRepository;
+    private final RealtimeService realtimeService;
 
     public WorkLogController(WorkLogRepository workLogRepository,
                              IssueRepository issueRepository,
                              Projectrepository projectrepository,
                              SprintRepository sprintRepository,
-                             AuditLogRepository auditLogRepository) {
+                             AuditLogRepository auditLogRepository,
+                             RealtimeService realtimeService) {
         this.workLogRepository = workLogRepository;
         this.issueRepository = issueRepository;
         this.projectrepository = projectrepository;
         this.sprintRepository = sprintRepository;
         this.auditLogRepository = auditLogRepository;
+        this.realtimeService = realtimeService;
     }
 
     private ObjectId parseId(String id, String label) {
@@ -199,7 +203,10 @@ public class WorkLogController {
         log.setLogDate(date.toString());
         log.setHours(round2(req.hours()));
         log.setDescription(req.description().trim());
-        return workLogRepository.save(log);
+
+        WorkLog saved = workLogRepository.save(log);
+        realtimeService.issueChanged("UPDATED", saved.getProjectId(), saved.getIssueId(), userId);
+        return saved;
     }
 
     // LIST THE WORK LOGS OF AN ISSUE (with the total hours)
@@ -244,6 +251,7 @@ public class WorkLogController {
         WorkLog saved = workLogRepository.save(log);
 
         audit("WORKLOG_UPDATED", saved, userId, before, summary(saved));
+        realtimeService.issueChanged("UPDATED", saved.getProjectId(), saved.getIssueId(), userId);
         return saved;
     }
 
@@ -260,6 +268,7 @@ public class WorkLogController {
         workLogRepository.deleteById(log.getObjectId());
 
         audit("WORKLOG_DELETED", log, userId, before, "");
+        realtimeService.issueChanged("UPDATED", log.getProjectId(), log.getIssueId(), userId);
         return Map.of("message", "Time entry deleted");
     }
 
