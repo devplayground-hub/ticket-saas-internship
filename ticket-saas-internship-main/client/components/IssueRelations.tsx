@@ -72,7 +72,7 @@ const toUpdateBody = (i: any, status: string) => ({
     } catch (err) {
       setError(getErrorMessage(err));
     }
-  }, [issue?.projectId, issue?.id]);
+  },   [issue?.projectId, issue?.id, refreshKey]);
 
   useEffect(() => {
     setError("");
