@@ -38,10 +38,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public void configureMessageBroker(MessageBrokerRegistry registry) {
         // Messages are published to /topic/... and every subscriber receives them
         registry.enableSimpleBroker("/topic");
-    }
-
-       // Messages the browser sends to /app/... go to our controller (the typing message)
+        // Messages the browser sends to /app/... go to our controller (the typing message)
         registry.setApplicationDestinationPrefixes("/app");
+    }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
