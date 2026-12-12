@@ -40,6 +40,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.enableSimpleBroker("/topic");
     }
 
+       // Messages the browser sends to /app/... go to our controller (the typing message)
+        registry.setApplicationDestinationPrefixes("/app");
+
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
         // Every frame coming from a browser passes through the auth check first
