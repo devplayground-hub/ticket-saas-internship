@@ -42,12 +42,14 @@ const toUpdateBody = (i: any, status: string) => ({
   updatedAt: new Date().toISOString(),
 });
 
-const IssueRelations = ({
+ const IssueRelations = ({
   issue,
   onChanged,
+  refreshKey = 0,
 }: {
   issue: any;
   onChanged?: () => void;
+  refreshKey?: number;
 }) => {
   const [allIssues, setAllIssues] = useState<any[]>([]);
   const [blockedByIds, setBlockedByIds] = useState<string[]>(
