@@ -1,6 +1,7 @@
 package com.example.jira.config;
 
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -16,6 +17,10 @@ import com.example.jira.security.TokenChecker;
 public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
     private static final String PROJECT_TOPIC_PREFIX = "/topic/projects/";
+    private static final Pattern ISSUE_TOPIC =
+            Pattern.compile("^/topic/issues/[0-9a-fA-F]{24}/(presence|typing)$");
+    private static final Pattern TYPING_SEND =
+            Pattern.compile("^/app/issues/[0-9a-fA-F]{24}/typing$");
 
     private final TokenChecker tokenChecker;
 
@@ -48,20 +53,29 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             return message;
         }
 
-        // 2) SUBSCRIBE: only logged-in users, only to project channels
+        // 2) SUBSCRIBE: only logged-in users, only to project, presence and typing channels
         if (StompCommand.SUBSCRIBE.equals(command)) {
             String destination = accessor.getDestination();
-            if (accessor.getUser() == null
-                    || destination == null
-                    || !destination.startsWith(PROJECT_TOPIC_PREFIX)) {
+            boolean allowed = accessor.getUser() != null
+                    && destination != null
+                    && (destination.startsWith(PROJECT_TOPIC_PREFIX)
+                            || ISSUE_TOPIC.matcher(destination).matches());
+            if (!allowed) {
                 throw new IllegalArgumentException("Subscription not allowed");
             }
             return message;
         }
 
-        // 3) SEND: browsers must never publish; only the server publishes events
+        // 3) SEND: the only allowed message is "I am typing" on one ticket
         if (StompCommand.SEND.equals(command)) {
-            throw new IllegalArgumentException("Clients cannot send messages");
+            String destination = accessor.getDestination();
+            boolean allowed = accessor.getUser() != null
+                    && destination != null
+                    && TYPING_SEND.matcher(destination).matches();
+            if (!allowed) {
+                throw new IllegalArgumentException("Clients cannot send messages here");
+            }
+            return message;
         }
 
         return message;
