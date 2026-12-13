@@ -38,7 +38,13 @@ const Sidebar = () => {
             project.ownerId === user.id || project.memberIds?.includes(user.id),
         );
         setProject(userProjects);
-        if (!selectedProject && userProjects.length > 0) {
+
+        // saved project abhi bhi user ka valid project hai ya nahi
+        const stillValid =
+          selectedProject?.id &&
+          userProjects.some((p: any) => p.id === selectedProject.id);
+
+        if (!stillValid && userProjects.length > 0) {
           setSelectedProject(userProjects[0]);
         }
       } catch (error) {
@@ -126,8 +132,11 @@ const Sidebar = () => {
                 {project.map((project: any) => (
                   <button
                     key={project.id}
-                    className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-[#EBECF0] text-[#42526E]"
-                    }`}
+                    onClick={() => {
+                      setSelectedProject(project);
+                      setShowprojectmenu(false);
+                    }}
+                    className="w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-[#EBECF0] text-[#42526E]"
                   >
                     <div className="h-3 w-3 rounded-full bg-blue-500" />
                     {project.name}

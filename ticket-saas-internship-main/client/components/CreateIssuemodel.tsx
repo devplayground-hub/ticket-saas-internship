@@ -74,6 +74,7 @@ const CreateIssuemodel = ({ isOpen, onClose }: any) => {
         order: 0,
       });
 
+      window.dispatchEvent(new Event("issue-created")); // board ko refresh karne ke liye
       onClose();
     } catch (error) {
       console.log(error);
