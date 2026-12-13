@@ -112,6 +112,18 @@ const Sidebar = () => {
         </span>
       </div>
 
+      <div className="flex items-center gap-2 p-4 pt-6">
+  <div className="flex h-8 w-8 items-center justify-center rounded bg-[#0052CC] text-white">
+    <FolderKanban className="h-5 w-5" />
+  </div>
+  <span className="text-xl font-bold tracking-tight text-[#172B4D]">
+    Jira Clone
+  </span>
+  <div className="ml-auto">
+    <NotificationBell />
+  </div>
+</div>
+
       {/* Project Selector */}
       {selectedProject && (
         <div className="px-2 py-3 border-b">
