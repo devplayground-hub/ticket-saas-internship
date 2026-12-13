@@ -27,6 +27,7 @@ import com.example.jira.model.Issue;
 import com.example.jira.model.Notification;
 import com.example.jira.repository.IssueRepository;
 import com.example.jira.repository.NotificationRepository;
+import com.example.jira.service.NotificationService;
 import com.example.jira.service.RealtimeService;
 
 @RestController
@@ -38,13 +39,16 @@ public class IssueController {
     private final IssueRepository issueRepository;
     private final NotificationRepository notificationRepository;
     private final RealtimeService realtimeService;
+    private final NotificationService notificationService;
 
     public IssueController(IssueRepository issueRepository,
                            NotificationRepository notificationRepository,
-                           RealtimeService realtimeService) {
+                           RealtimeService realtimeService,
+                           NotificationService notificationService) {
         this.issueRepository = issueRepository;
         this.notificationRepository = notificationRepository;
         this.realtimeService = realtimeService;
+        this.notificationService = notificationService
     }
 
     
