@@ -48,7 +48,7 @@ public class IssueController {
         this.issueRepository = issueRepository;
         this.notificationRepository = notificationRepository;
         this.realtimeService = realtimeService;
-        this.notificationService = notificationService
+        this.notificationService = notificationService;
     }
 
     
