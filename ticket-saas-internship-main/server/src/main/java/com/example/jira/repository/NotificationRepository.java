@@ -10,4 +10,8 @@ import com.example.jira.model.Notification;
 public interface NotificationRepository extends MongoRepository<Notification, ObjectId> {
 
     List<Notification> findByUserIdOrderByCreatedAtDesc(String userId);
+     
+    long countByUserIdAndReadFalse(String userId);          // nayi
+
+    List<Notification> findByUserIdAndReadFalse(String userId); 
 }
