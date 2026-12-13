@@ -52,4 +52,16 @@ public class NotificationController {
         n.setRead(true);
         return notificationRepository.save(n);
     }
+
+    @GetMapping("/unread-count")
+public Map<String, Long> unreadCount(@RequestAttribute("userId") String userId) {
+    return Map.of("count", notificationRepository.countByUserIdAndReadFalse(userId));
+}
+
+@PutMapping("/read-all")
+public void readAll(@RequestAttribute("userId") String userId) {
+    List<Notification> unread = notificationRepository.findByUserIdAndReadFalse(userId);
+    unread.forEach(n -> n.setRead(true));
+    notificationRepository.saveAll(unread);
+}
 }
