@@ -77,8 +77,10 @@ const NotificationBell = () => {
         )}
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-10 z-50 w-64 rounded border border-[#DFE1E6] bg-white shadow-lg">
+      { open && (
+  <div
+    style={{ width: 288 }}
+    className="absolute right-0 top-10 z-50 rounded border border-[#DFE1E6] bg-white shadow-lg">
           <div className="flex items-center justify-between border-b px-3 py-2">
             <span className="text-sm font-semibold text-[#172B4D]">Notifications</span>
             {unread > 0 && (
