@@ -47,6 +47,8 @@ public class IssueController {
         this.realtimeService = realtimeService;
     }
 
+    
+
     private ObjectId parseId(String id) {
         try {
             return new ObjectId(id);
