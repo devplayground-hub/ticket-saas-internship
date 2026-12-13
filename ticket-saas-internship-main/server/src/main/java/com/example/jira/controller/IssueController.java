@@ -51,8 +51,6 @@ public class IssueController {
         this.notificationService = notificationService;
     }
 
-    
-
     private ObjectId parseId(String id) {
         try {
             return new ObjectId(id);
@@ -183,6 +181,13 @@ public class IssueController {
         issue.setReporterId(userId);
 
         Issue saved = issueRepository.save(issue);
+
+        // Notify the assignee (nothing is sent if the creator assigned it to themselves)
+        notificationService.notifyUser(
+                saved.getAssigneeId(), userId, "ASSIGNED",
+                "You were assigned \"" + saved.getTitle() + "\"",
+                saved.getId(), saved.getProjectId());
+
         realtimeService.issueChanged("CREATED", saved.getProjectId(), saved.getId(), userId);
         return saved;
     }
@@ -243,6 +248,10 @@ public class IssueController {
             }
         }
 
+        // Remember the old values so we can tell what changed (for notifications)
+        String oldAssigneeId = issue.getAssigneeId();
+        int oldCommentCount = issue.getComments() == null ? 0 : issue.getComments().size();
+
         issue.setTitle(updated.getTitle());
         issue.setDescription(updated.getDescription());
         issue.setStatus(updated.getStatus());
@@ -273,6 +282,37 @@ public class IssueController {
         // If a parent moved to another sprint, its subtasks move with it
         if (saved.getParentId() == null && !Objects.equals(oldSprintId, saved.getSprintId())) {
             moveSubtasks(saved);
+        }
+
+        // ---- Notifications: reporter and assignee ----
+        Set<String> people = new HashSet<>();
+        people.add(saved.getReporterId());
+        people.add(saved.getAssigneeId());
+
+        // 1) New assignee
+        if (saved.getAssigneeId() != null
+                && !Objects.equals(oldAssigneeId, saved.getAssigneeId())) {
+            notificationService.notifyUser(
+                    saved.getAssigneeId(), userId, "ASSIGNED",
+                    "You were assigned \"" + saved.getTitle() + "\"",
+                    saved.getId(), saved.getProjectId());
+        }
+
+        // 2) Status changed
+        if (statusChanged) {
+            notificationService.notifyUsers(
+                    people, userId, "STATUS_CHANGED",
+                    "\"" + saved.getTitle() + "\" moved to " + saved.getStatus(),
+                    saved.getId(), saved.getProjectId());
+        }
+
+        // 3) New comment
+        int newCommentCount = saved.getComments() == null ? 0 : saved.getComments().size();
+        if (newCommentCount > oldCommentCount) {
+            notificationService.notifyUsers(
+                    people, userId, "COMMENT",
+                    "New comment on \"" + saved.getTitle() + "\"",
+                    saved.getId(), saved.getProjectId());
         }
 
         realtimeService.issueChanged("UPDATED", saved.getProjectId(), saved.getId(), userId);
