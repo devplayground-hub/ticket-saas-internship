@@ -1,6 +1,7 @@
 package com.example.jira.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
@@ -31,6 +32,11 @@ public class NotificationController {
         return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
     }
 
+    @GetMapping("/unread-count")
+    public Map<String, Long> unreadCount(@RequestAttribute("userId") String userId) {
+        return Map.of("count", notificationRepository.countByUserIdAndReadFalse(userId));
+    }
+
     @PutMapping("/{id}/read")
     public Notification markRead(@PathVariable String id,
                                  @RequestAttribute("userId") String userId) {
@@ -53,15 +59,10 @@ public class NotificationController {
         return notificationRepository.save(n);
     }
 
-    @GetMapping("/unread-count")
-public Map<String, Long> unreadCount(@RequestAttribute("userId") String userId) {
-    return Map.of("count", notificationRepository.countByUserIdAndReadFalse(userId));
-}
-
-@PutMapping("/read-all")
-public void readAll(@RequestAttribute("userId") String userId) {
-    List<Notification> unread = notificationRepository.findByUserIdAndReadFalse(userId);
-    unread.forEach(n -> n.setRead(true));
-    notificationRepository.saveAll(unread);
-}
+    @PutMapping("/read-all")
+    public void readAll(@RequestAttribute("userId") String userId) {
+        List<Notification> unread = notificationRepository.findByUserIdAndReadFalse(userId);
+        unread.forEach(n -> n.setRead(true));
+        notificationRepository.saveAll(unread);
+    }
 }
