@@ -138,6 +138,7 @@ public class IssueController {
             issueRepository.save(sub);
         }
     }
+    
 
     // CREATE (a normal issue or a subtask)
     @PostMapping
