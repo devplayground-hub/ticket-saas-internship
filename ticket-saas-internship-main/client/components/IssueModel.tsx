@@ -122,7 +122,10 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-       <DialogContent aria-describedby={undefined} className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-w-4xl max-h-[90vh] overflow-y-auto"
+      >
         <DialogHeader className="p-4 border-b">
           <div className="flex items-center justify-between gap-3 pr-6">
             <DialogTitle className="text-sm font-semibold text-[#5E6C84]">
@@ -144,7 +147,9 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
                   ))}
                 </div>
                 {viewers.length > 4 && (
-                  <span className="text-xs text-[#6B778C]">+{viewers.length - 4}</span>
+                  <span className="text-xs text-[#6B778C]">
+                    +{viewers.length - 4}
+                  </span>
                 )}
               </div>
             )}
@@ -162,10 +167,23 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
               <h2 className="text-2xl font-semibold mb-4">
                 {localIssue.title}
               </h2>
-                      <IssueRelations key={localIssue.id} issue={localIssue} refreshKey={refreshKey} />
-                      <TimeTracking key={`time-${localIssue.id}`} issue={localIssue} refreshKey={refreshKey} />
-             
-              <h3 className="text-sm font-semibold mb-2">Description</h3>
+
+              <IssueRelations
+                key={localIssue.id}
+                issue={localIssue}
+                refreshKey={refreshKey}
+              />
+              <TimeTracking
+                key={`time-${localIssue.id}`}
+                issue={localIssue}
+                refreshKey={refreshKey}
+              />
+              <AttachmentSection
+                key={`att-${localIssue.id}`}
+                issueId={localIssue.id}
+              />
+
+              <h3 className="text-sm font-semibold mb-2 mt-6">Description</h3>
               <p className="text-sm text-[#42526E] mb-8">
                 {localIssue.description || "No description"}
               </p>
