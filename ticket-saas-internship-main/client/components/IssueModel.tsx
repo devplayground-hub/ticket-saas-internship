@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useIssueRealtime } from "@/lib/useIssueRealtime";
 import IssueRelations from "./IssueRelations";
 import TimeTracking from "./TimeTracking";
+import AttachmentSection from "./AttachmentSection";
 
 const priorityLabels: Record<string, string> = {
   HIGH: "High",
