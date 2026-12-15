@@ -40,6 +40,7 @@ public class IssueController {
     private final NotificationRepository notificationRepository;
     private final RealtimeService realtimeService;
     private final NotificationService notificationService;
+    
 
     public IssueController(IssueRepository issueRepository,
                            NotificationRepository notificationRepository,
