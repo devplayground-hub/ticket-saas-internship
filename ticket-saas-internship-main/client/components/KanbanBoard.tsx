@@ -72,9 +72,7 @@ const KanbanBoard = () => {
     fetchIssues();
   }, [selectedProject?.id]);
 
-  useEffect(() => {
-    console.log("Board selectedProject:", selectedProject);
-  }, [selectedProject]);
+  
 
   // Issue create hone par board refresh
   useEffect(() => {
