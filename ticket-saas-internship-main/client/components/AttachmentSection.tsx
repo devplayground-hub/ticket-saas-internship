@@ -18,7 +18,13 @@ const formatSize = (bytes: number) =>
     ? `${(bytes / 1024).toFixed(1)} KB`
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
-const AttachmentSection = ({ issueId }: { issueId: string }) => {
+const AttachmentSection = ({
+  issueId,
+  refreshKey = 0,
+}: {
+  issueId: string;
+  refreshKey?: number;
+}) => {
   const { user } = useAuth();
   const [items, setItems] = useState<Attachment[]>([]);
   const [error, setError] = useState("");
@@ -32,7 +38,7 @@ const AttachmentSection = ({ issueId }: { issueId: string }) => {
     } catch (err) {
       console.error("Attachments load failed", err);
     }
-  }, [issueId]);
+  }, [issueId, refreshKey]);
 
   useEffect(() => {
     load();
@@ -92,14 +98,6 @@ const AttachmentSection = ({ issueId }: { issueId: string }) => {
       setError(err?.response?.data?.message || "Delete failed");
     }
   };
-
-  const AttachmentSection = ({
-  issueId,
-  refreshKey = 0,
-}: {
-  issueId: string;
-  refreshKey?: number;
-}) => {
 
   return (
     <div className="mt-6">

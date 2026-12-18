@@ -181,6 +181,7 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
               <AttachmentSection
                 key={`att-${localIssue.id}`}
                 issueId={localIssue.id}
+                refreshKey={refreshKey}
               />
 
               <h3 className="text-sm font-semibold mb-2 mt-6">Description</h3>

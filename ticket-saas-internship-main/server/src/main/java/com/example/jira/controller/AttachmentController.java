@@ -31,6 +31,7 @@ import com.example.jira.model.Attachment;
 import com.example.jira.model.Issue;
 import com.example.jira.repository.AttachmentRepository;
 import com.example.jira.repository.IssueRepository;
+import com.example.jira.service.NotificationService;
 import com.example.jira.service.RealtimeService;
 import com.mongodb.client.gridfs.model.GridFSFile;
 
@@ -46,15 +47,18 @@ public class AttachmentController {
     private final IssueRepository issueRepository;
     private final GridFsTemplate gridFsTemplate;
     private final RealtimeService realtimeService;
+    private final NotificationService notificationService;
 
     public AttachmentController(AttachmentRepository attachmentRepository,
                                 IssueRepository issueRepository,
                                 GridFsTemplate gridFsTemplate,
-                                 RealtimeService realtimeService) {
+                                RealtimeService realtimeService,
+                                NotificationService notificationService) {
         this.attachmentRepository = attachmentRepository;
         this.issueRepository = issueRepository;
         this.gridFsTemplate = gridFsTemplate;
-        this.realtimeService = realtimeService; 
+        this.realtimeService = realtimeService;
+        this.notificationService = notificationService;
     }
 
     private ObjectId parseId(String id) {
@@ -79,7 +83,7 @@ public class AttachmentController {
         return a;
     }
 
-    // Path hata kar sirf safe file ka naam rakho
+    // Remove any path and keep only a safe file name
     private String cleanName(String original) {
         String name = original == null ? "file" : original;
         name = name.replace("\\", "/");
@@ -113,7 +117,17 @@ public class AttachmentController {
         Attachment saved = attachmentRepository.save(new Attachment(
                 null, issueId, fileId.toHexString(), name, type,
                 file.getSize(), userId, Instant.now()));
+
         realtimeService.issueChanged("UPDATED", issue.getProjectId(), issueId, userId);
+
+        if (issue.getAssigneeId() != null) {
+            notificationService.notifyUser(
+                    issue.getAssigneeId(), userId, "ATTACHMENT",
+                    "New file \"" + name + "\" added to \"" + issue.getTitle() + "\"",
+                    issueId, issue.getProjectId());
+        }
+
+        return saved;
     }
 
     // LIST
@@ -143,7 +157,7 @@ public class AttachmentController {
                 .body(resource);
     }
 
-    // DELETE: sirf upload karne wala ya issue ka reporter
+    // DELETE: only the uploader or the issue reporter
     @DeleteMapping("/{attachmentId}")
     public void delete(@PathVariable String issueId,
                        @PathVariable String attachmentId,
@@ -158,6 +172,8 @@ public class AttachmentController {
         }
 
         gridFsTemplate.delete(new Query(Criteria.where("_id").is(new ObjectId(a.fileId()))));
-         realtimeService.issueChanged("UPDATED", issue.getProjectId(), issueId, userId);
+        attachmentRepository.deleteById(a.id());
+
+        realtimeService.issueChanged("UPDATED", issue.getProjectId(), issueId, userId);
     }
 }
