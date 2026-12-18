@@ -93,7 +93,7 @@ public class AttachmentController {
     public Attachment upload(@PathVariable String issueId,
                              @RequestParam("file") MultipartFile file,
                              @RequestAttribute("userId") String userId) throws IOException {
-        findIssue(issueId);
+        Issue issue = findIssue(issueId);
 
         if (file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File is empty");
