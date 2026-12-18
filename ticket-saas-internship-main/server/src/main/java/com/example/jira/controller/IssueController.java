@@ -27,6 +27,7 @@ import com.example.jira.model.Issue;
 import com.example.jira.model.Notification;
 import com.example.jira.repository.IssueRepository;
 import com.example.jira.repository.NotificationRepository;
+import com.example.jira.service.AttachmentService;
 import com.example.jira.service.NotificationService;
 import com.example.jira.service.RealtimeService;
 
@@ -46,11 +47,13 @@ public class IssueController {
     public IssueController(IssueRepository issueRepository,
                            NotificationRepository notificationRepository,
                            RealtimeService realtimeService,
-                           NotificationService notificationService) {
+                           NotificationService notificationService,
+                           AttachmentService attachmentService) {
         this.issueRepository = issueRepository;
         this.notificationRepository = notificationRepository;
         this.realtimeService = realtimeService;
         this.notificationService = notificationService;
+        this.attachmentService = attachmentService; 
     }
 
     private ObjectId parseId(String id) {
