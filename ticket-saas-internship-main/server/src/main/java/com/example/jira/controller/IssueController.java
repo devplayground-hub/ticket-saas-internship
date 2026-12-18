@@ -331,7 +331,12 @@ public class IssueController {
                             @RequestAttribute("userId") String userId) {
         Issue issue = findIssue(id);
         String projectId = issue.getProjectId();
-        issueRepository.deleteAll(issueRepository.findByParentId(issue.getId()));
+        List<Issue> subtasks = issueRepository.findByParentId(issue.getId());
+            for (Issue s : subtasks) {
+        attachmentService.deleteAllForIssue(s.getId());
+    }
+        attachmentService.deleteAllForIssue(issue.getId());
+        issueRepository.deleteAll(subtasks);
         issueRepository.deleteById(issue.getObjectId());
         realtimeService.issueChanged("DELETED", projectId, id, userId);
     }
