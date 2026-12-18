@@ -93,6 +93,14 @@ const AttachmentSection = ({ issueId }: { issueId: string }) => {
     }
   };
 
+  const AttachmentSection = ({
+  issueId,
+  refreshKey = 0,
+}: {
+  issueId: string;
+  refreshKey?: number;
+}) => {
+
   return (
     <div className="mt-6">
       <h3 className="mb-2 text-base font-semibold text-[#172B4D]">
