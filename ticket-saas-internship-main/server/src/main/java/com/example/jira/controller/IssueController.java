@@ -41,8 +41,7 @@ public class IssueController {
     private final NotificationRepository notificationRepository;
     private final RealtimeService realtimeService;
     private final NotificationService notificationService;
-    
-    
+    private final AttachmentService attachmentService;
 
     public IssueController(IssueRepository issueRepository,
                            NotificationRepository notificationRepository,
@@ -53,7 +52,7 @@ public class IssueController {
         this.notificationRepository = notificationRepository;
         this.realtimeService = realtimeService;
         this.notificationService = notificationService;
-        this.attachmentService = attachmentService; 
+        this.attachmentService = attachmentService;
     }
 
     private ObjectId parseId(String id) {
@@ -142,7 +141,6 @@ public class IssueController {
             issueRepository.save(sub);
         }
     }
-    
 
     // CREATE (a normal issue or a subtask)
     @PostMapping
@@ -325,17 +323,19 @@ public class IssueController {
         return saved;
     }
 
-    // DELETE (deleting a parent also deletes its subtasks)
+    // DELETE (deleting a parent also deletes its subtasks and all their attachments)
     @DeleteMapping("/{id}")
     public void deleteIssue(@PathVariable String id,
                             @RequestAttribute("userId") String userId) {
         Issue issue = findIssue(id);
         String projectId = issue.getProjectId();
+
         List<Issue> subtasks = issueRepository.findByParentId(issue.getId());
-            for (Issue s : subtasks) {
-        attachmentService.deleteAllForIssue(s.getId());
-    }
+        for (Issue s : subtasks) {
+            attachmentService.deleteAllForIssue(s.getId());
+        }
         attachmentService.deleteAllForIssue(issue.getId());
+
         issueRepository.deleteAll(subtasks);
         issueRepository.deleteById(issue.getObjectId());
         realtimeService.issueChanged("DELETED", projectId, id, userId);
