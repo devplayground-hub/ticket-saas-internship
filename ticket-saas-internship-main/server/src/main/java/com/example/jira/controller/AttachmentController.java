@@ -31,6 +31,7 @@ import com.example.jira.model.Attachment;
 import com.example.jira.model.Issue;
 import com.example.jira.repository.AttachmentRepository;
 import com.example.jira.repository.IssueRepository;
+import com.example.jira.service.RealtimeService;
 import com.mongodb.client.gridfs.model.GridFSFile;
 
 @RestController
@@ -44,13 +45,16 @@ public class AttachmentController {
     private final AttachmentRepository attachmentRepository;
     private final IssueRepository issueRepository;
     private final GridFsTemplate gridFsTemplate;
+    private final RealtimeService realtimeService;
 
     public AttachmentController(AttachmentRepository attachmentRepository,
                                 IssueRepository issueRepository,
-                                GridFsTemplate gridFsTemplate) {
+                                GridFsTemplate gridFsTemplate,
+                                 RealtimeService realtimeService) {
         this.attachmentRepository = attachmentRepository;
         this.issueRepository = issueRepository;
         this.gridFsTemplate = gridFsTemplate;
+        this.realtimeService = realtimeService; 
     }
 
     private ObjectId parseId(String id) {
