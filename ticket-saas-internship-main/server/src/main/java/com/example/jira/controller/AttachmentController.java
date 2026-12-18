@@ -158,6 +158,6 @@ public class AttachmentController {
         }
 
         gridFsTemplate.delete(new Query(Criteria.where("_id").is(new ObjectId(a.fileId()))));
-        attachmentRepository.deleteById(a.id());
+         realtimeService.issueChanged("UPDATED", issue.getProjectId(), issueId, userId);
     }
 }
