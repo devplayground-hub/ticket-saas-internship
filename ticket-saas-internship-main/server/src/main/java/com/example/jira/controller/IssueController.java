@@ -27,6 +27,7 @@ import com.example.jira.model.Issue;
 import com.example.jira.model.Notification;
 import com.example.jira.repository.IssueRepository;
 import com.example.jira.repository.NotificationRepository;
+import com.example.jira.service.AttachmentService;
 import com.example.jira.service.NotificationService;
 import com.example.jira.service.RealtimeService;
 
@@ -40,6 +41,10 @@ public class IssueController {
     private final NotificationRepository notificationRepository;
     private final RealtimeService realtimeService;
     private final NotificationService notificationService;
+    AttachmentService attachmentService) {     
+    // ...pehle wali assignments...
+    this.attachmentService = attachmentService;                      
+}
     
 
     public IssueController(IssueRepository issueRepository,
