@@ -113,7 +113,7 @@ public class AttachmentController {
         Attachment saved = attachmentRepository.save(new Attachment(
                 null, issueId, fileId.toHexString(), name, type,
                 file.getSize(), userId, Instant.now()));
-        return saved;
+        realtimeService.issueChanged("UPDATED", issue.getProjectId(), issueId, userId);
     }
 
     // LIST
