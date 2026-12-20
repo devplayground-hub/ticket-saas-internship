@@ -2,7 +2,7 @@
 
 A Jira-style project management app. Teams can create projects, track issues on a Kanban board, and work together in real time.
 
-- **Live demo:** (add the frontend link here after deployment)
+- **Live demo:**  https://ticket-saas-internship.vercel.app
 - **Backend API:** https://ticket-saas-internship.onrender.com
 - **Demo video:** (add the link here)
 
