@@ -6,7 +6,7 @@ import { useAuth } from "./AuthContext";
 import axiosInstance from "./Axiosinstance";
 import type { RealtimeEvent } from "./useProjectRealtime";
 
-const API_URL = process.env.API_BASE_URL || "http://localhost:8080";
+const API_URL =  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 const WS_URL = API_URL.replace(/^http/, "ws") + "/ws";
 
 // How long "is typing..." stays visible after the last typing message
