@@ -48,10 +48,13 @@ public class Projectcontroller {
         return projectrepository.save(project);
     }
 
-    @GetMapping
-    public List<Project> getAllProjects() {
-        return projectrepository.findAll();
-    }
+     @GetMapping
+     public List<Project> getAllProjects(@RequestAttribute("userId") String userId) {
+        return projectrepository.findAll().stream()
+            .filter(p -> userId.equals(p.getOwnerId())
+                    || (p.getMemberIds() != null && p.getMemberIds().contains(userId)))
+            .toList();
+        }
 
     @GetMapping("/{id}")
     public ProjectResponse getProjectById(@PathVariable String id) {
