@@ -2,7 +2,9 @@ package com.example.jira.controller;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -101,6 +103,36 @@ public class Projectcontroller {
         }
         return projectrepository.save(project);
     }
+
+    @PostMapping("/{id}/members")
+public Project addMemberByEmail(@PathVariable String id,
+                                @RequestBody Map<String, String> body,
+                                @RequestAttribute("userId") String userId) {
+    Project project = projectrepository.findById(new ObjectId(id))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
+
+    // Sirf project ka owner member jod sakta hai
+    if (project.getOwnerId() != null && !project.getOwnerId().equals(userId)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the project owner can add members");
+    }
+
+    String email = body.get("email") == null ? "" : body.get("email").trim();
+    if (email.isBlank()) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is required");
+    }
+
+    User user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No user with this email"));
+
+    List<String> members = project.getMemberIds() == null
+            ? new ArrayList<>()
+            : new ArrayList<>(project.getMemberIds());
+    if (!members.contains(user.getId())) {
+        members.add(user.getId());
+    }
+    project.setMemberIds(members);
+    return projectrepository.save(project);
+}
 
     @DeleteMapping("/{id}")
     public void deleteproject(@PathVariable String id) {
