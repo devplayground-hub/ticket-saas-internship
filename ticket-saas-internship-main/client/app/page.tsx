@@ -1,61 +1,56 @@
-const handleAddMember = async () => {
-  if (!selectedProject) return;
+import KanbanBoard from "@/components/KanbanBoard";
+import ProjectBreadcrumb from "@/components/ProjectBreadcrumb";
+import { AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback } from "@radix-ui/react-avatar";
+import { Suspense } from "react";
 
-  const email = prompt("Enter member email:")?.trim();
-  if (!email) return;
+export default function Home() {
+  return (
+    <div className="flex h-full flex-col p-6 overflow-hidden">
+      <div className="mb-6 flex flex-col gap-4">
+        <ProjectBreadcrumb page="Kanban Board" />
 
-  try {
-    setLoading(true);
-    setError("");
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-semibold text-[#172B4D]">
+            Kanban Board
+          </h1>
+        </div>
 
-    // 1) Pehle dekho ki is email ka account pehle se hai ya nahi
-    try {
-      const res = await axiosInstance.post(
-        `/api/projects/${selectedProject.id}/members`,
-        { email }
-      );
-      setSelectedProject({ ...selectedProject, memberIds: res.data.memberIds });
-      await fetchMembers();
-      return;
-    } catch (err: any) {
-      if (err?.response?.status !== 404) throw err;
-    }
+        <div className="flex items-center gap-4">
+          <div className="flex -space-x-2">
+            {[1, 2, 3, 4].map((i) => (
+              <Avatar
+                key={i}
+                className="h-8 w-8 border-2 border-white rounded-full"
+              >
+                <AvatarImage src={`https://i.pravatar.cc/150?u=${i}`} />
+                <AvatarFallback>U{i}</AvatarFallback>
+              </Avatar>
+            ))}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-full border-dashed bg-transparent"
+          >
+            Only My Issues
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-full border-dashed bg-transparent"
+          >
+            Recently Updated
+          </Button>
+        </div>
+      </div>
 
-    // 2) Account nahi mila: naya account banao (purana tarika)
-    const name = prompt("No account with this email. Enter a name to create one:");
-    if (!name) return;
-    const group =
-      prompt("Enter group (Engineering / Design / Admin):") || "Engineering";
-
-    const password = email.split("@")[0] + "@123";
-    const avatar = `https://i.pravatar.cc/150?u=${email}`;
-
-    const res = await axiosInstance.post("/api/users/signup", {
-      name,
-      email,
-      password,
-      role: "MEMBER",
-      group,
-      avatar,
-    });
-
-    const newUser = res.data;
-    const updatedMemberIds = Array.from(
-      new Set([...(selectedProject.memberIds ?? []), newUser.id])
-    );
-
-    await axiosInstance.put(`/api/projects/${selectedProject.id}`, {
-      name: selectedProject.name,
-      description: selectedProject.description,
-      memberIds: updatedMemberIds,
-    });
-
-    setSelectedProject({ ...selectedProject, memberIds: updatedMemberIds });
-    await fetchMembers();
-  } catch (err: any) {
-    console.error("Failed to add member", err);
-    setError(err?.response?.data?.message || "Could not add the member.");
-  } finally {
-    setLoading(false);
-  }
-};
+      <div className="flex-1 overflow-x-auto min-h-0">
+        <Suspense fallback={<div>Loading board...</div>}>
+          <KanbanBoard />
+        </Suspense>
+      </div>
+    </div>
+  );
+}
