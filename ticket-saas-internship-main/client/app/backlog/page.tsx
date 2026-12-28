@@ -1,17 +1,10 @@
 "use client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
 import axiosInstance from "@/lib/Axiosinstance";
 import { useProjectRealtime } from "@/lib/useProjectRealtime";
 
-import {
-  ChevronDown,
-  ChevronRight,
-  MoreHorizontal,
-  Plus,
-  Share2,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import React, { useEffect, useState } from "react";
 
 const page = () => {
@@ -71,7 +64,7 @@ const page = () => {
   const [newTitle, setNewTitle] = useState("");
   const [loading, setLoading] = useState(false);
 
-    // silent = true loads the data again without showing "Loading backlog..."
+  // silent = true loads the data again without showing "Loading backlog..."
   const fetchData = async (silent = false) => {
     if (!selectedProject?.id) return;
 
@@ -91,7 +84,8 @@ const page = () => {
       if (!silent) setLoading(false);
     }
   };
-   // Live updates: when anyone changes a ticket of this project, load the data again
+
+  // Live updates: when anyone changes a ticket of this project, load the data again
   useProjectRealtime(selectedProject?.id, () => {
     fetchData(true);
   });
@@ -146,14 +140,6 @@ const page = () => {
 
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold text-[#172B4D]">Backlog</h1>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon">
-              <Share2 className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon">
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </div>
         </div>
       </div>
 
