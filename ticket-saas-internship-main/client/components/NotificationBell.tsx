@@ -27,7 +27,7 @@ const NotificationBell = () => {
     }
   }, []);
 
-  // Pehli baar + har 20 second me + jab tab par wapas aao
+  // First load, then every 20 seconds, and again when the tab gets focus
   useEffect(() => {
     if (!user) return;
     load();
@@ -77,39 +77,51 @@ const NotificationBell = () => {
         )}
       </button>
 
-      { open && (
-  <div
-    style={{ width: 288 }}
-    className="absolute right-0 top-10 z-50 rounded border border-[#DFE1E6] bg-white shadow-lg">
-          <div className="flex items-center justify-between border-b px-3 py-2">
-            <span className="text-sm font-semibold text-[#172B4D]">Notifications</span>
-            {unread > 0 && (
-              <button onClick={markAllRead} className="text-xs text-[#0052CC] hover:underline">
-                Mark all read
-              </button>
-            )}
-          </div>
+      {open && (
+        <>
+          {/* Click outside to close */}
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
 
-          <div className="max-h-80 overflow-y-auto">
-            {items.length === 0 && (
-              <p className="px-3 py-4 text-sm text-[#6B778C]">No notifications yet</p>
-            )}
-            {items.map((n) => (
-              <button
-                key={n.id}
-                onClick={() => markRead(n)}
-                className={`block w-full border-b px-3 py-2 text-left text-sm hover:bg-[#F4F5F7] ${
-                  n.read ? "text-[#6B778C]" : "bg-[#DEEBFF] font-medium text-[#172B4D]"
-                }`}
-              >
-                {n.message}
-                <span className="mt-0.5 block text-[11px] font-normal text-[#6B778C]">
-                  {new Date(n.createdAt).toLocaleString()}
-                </span>
-              </button>
-            ))}
+          <div className="fixed left-4 top-16 z-50 w-72 max-w-[calc(100vw-2rem)] rounded border border-[#DFE1E6] bg-white shadow-lg">
+            <div className="flex items-center justify-between border-b px-3 py-2">
+              <span className="text-sm font-semibold text-[#172B4D]">
+                Notifications
+              </span>
+              {unread > 0 && (
+                <button
+                  onClick={markAllRead}
+                  className="text-xs text-[#0052CC] hover:underline"
+                >
+                  Mark all read
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-80 overflow-y-auto">
+              {items.length === 0 && (
+                <p className="px-3 py-4 text-sm text-[#6B778C]">
+                  No notifications yet
+                </p>
+              )}
+              {items.map((n) => (
+                <button
+                  key={n.id}
+                  onClick={() => markRead(n)}
+                  className={`block w-full border-b px-3 py-2 text-left text-sm hover:bg-[#F4F5F7] ${
+                    n.read
+                      ? "text-[#6B778C]"
+                      : "bg-[#DEEBFF] font-medium text-[#172B4D]"
+                  }`}
+                >
+                  {n.message}
+                  <span className="mt-0.5 block text-[11px] font-normal text-[#6B778C]">
+                    {new Date(n.createdAt).toLocaleString()}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
