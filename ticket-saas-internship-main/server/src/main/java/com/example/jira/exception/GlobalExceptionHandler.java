@@ -46,6 +46,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Invalid request body");
     }
 
+    // A file bigger than the limit of Spring itself (10 MB)
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleTooBigUpload(MaxUploadSizeExceededException ex) {
+        return build(HttpStatus.BAD_REQUEST, "File must be 5 MB or smaller");
+    }
+
     // For example an invalid ObjectId
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException ex) {
