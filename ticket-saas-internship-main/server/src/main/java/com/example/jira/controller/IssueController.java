@@ -11,7 +11,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.bson.types.ObjectId;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,7 +25,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.example.jira.model.Issue;
 import com.example.jira.model.Notification;
-import com.example.jira.repository.AttachmentRepository;
 import com.example.jira.repository.IssueRepository;
 import com.example.jira.repository.NotificationRepository;
 import com.example.jira.service.AttachmentService;
@@ -38,9 +36,6 @@ import com.example.jira.service.RealtimeService;
 public class IssueController {
 
     private static final Set<String> VALID_STATUSES = Set.of("TODO", "IN_PROGRESS", "DONE");
-
-    @Autowired
-    private AttachmentRepository attachmentRepository;
 
     private final IssueRepository issueRepository;
     private final NotificationRepository notificationRepository;
