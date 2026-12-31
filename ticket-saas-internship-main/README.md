@@ -4,7 +4,7 @@ A Jira-style project management app. Teams can create projects, track issues on 
 
 - **Live demo:**  https://ticket-saas-internship.vercel.app
 - **Backend API:** https://ticket-saas-internship.onrender.com
-- **Demo video:** (add the link here)
+- **Demo video:** https://drive.google.com/file/d/12supDHnGv22qONrWlDCm0U0Sr5ztDG2t/view
 
 ## Features
 
