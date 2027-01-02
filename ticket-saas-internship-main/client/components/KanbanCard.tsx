@@ -72,7 +72,7 @@ const KanbanCard = ({ issue, isOverlay = false, onClick }: KanbanCardProps) => {
         e.stopPropagation(); // prevents drag-click conflict
         onClick?.();
       }}
-        className={`select-none touch-manipulation rounded border bg-white p-3 shadow-sm transition-colors ${
+      className={`rounded border bg-white p-3 shadow-sm transition-colors ${
         isOverlay
           ? "shadow-lg border-[#0052CC]"
           : "hover:bg-[#F4F5F7] cursor-pointer"
