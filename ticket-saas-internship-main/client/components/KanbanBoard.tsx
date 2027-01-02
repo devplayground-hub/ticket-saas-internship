@@ -8,7 +8,8 @@ import {
   DragOverlay,
   DragStartEvent,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -44,11 +45,15 @@ const KanbanBoard = () => {
     setIsMounted(true);
   }, []);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+     const sensors = useSensors(
+    // Laptop: drag starts after moving the mouse 5px
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // Mobile and tablet: drag starts after a long press
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 5 },
+    }),
     useSensor(KeyboardSensor)
   );
-
   /* =====================
      Fetch issues
   ===================== */
