@@ -82,7 +82,7 @@ const NotificationBell = () => {
           {/* Click outside to close */}
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
 
-          <div className="fixed left-4 top-16 z-50 w-72 max-w-[calc(100vw-2rem)] rounded border border-[#DFE1E6] bg-white shadow-lg">
+          <div className="fixed left-4 top-16 z-50  w-56 lg:w-72 max-w-[calc(100vw-2rem)] rounded border border-[#DFE1E6] bg-white shadow-lg">
             <div className="flex items-center justify-between border-b px-3 py-2">
               <span className="text-sm font-semibold text-[#172B4D]">
                 Notifications
